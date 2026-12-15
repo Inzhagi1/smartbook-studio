@@ -1,0 +1,2897 @@
+const state = {
+  view: "library", // "library" | "reader"
+  books: [],
+  collections: [],
+  selectedBookId: "",
+  activeFilter: "all", // "all" | "starred" | "needs_agy" | "agy_refined" | "col:<id>" | "tag:<tag>"
+  searchMode: "fts", // "fts" | "semantic"
+
+  // Active reader state
+  activeBook: null,
+  chaptersMeta: [],
+  activeChapterId: "",
+  activeChapterTitle: "",
+  blocks: [],
+  blockIndexById: new Map(),
+  highlights: [],
+  notes: [],
+
+  // AI chat state
+  lang: "fa",
+  model: "auto",
+  activeSelection: null,
+  pendingSelection: null,
+  replyQuote: "",
+  pendingReplyText: "",
+  lastInteractionId: "",
+  lastUsedModel: "",
+  memorySnap: { profile: {}, memories: [], memory_count: 0, quota_status: [] },
+  searchTimer: null,
+  agyTargetBookId: "",
+  attachBookId: "",
+  pickedFileObj: null,
+};
+
+const els = {
+  backToLibBtn: document.getElementById("backToLibBtn"),
+  toggleTocBtn: document.getElementById("toggleTocBtn"),
+  brandTitle: document.getElementById("brandTitle"),
+  brandSub: document.getElementById("brandSub"),
+  chapterSelect: document.getElementById("chapterSelect"),
+  searchInput: document.getElementById("searchInput"),
+  searchModeBtn: document.getElementById("searchModeBtn"),
+  searchCount: document.getElementById("searchCount"),
+  searchDropdown: document.getElementById("searchDropdown"),
+  importBookBtn: document.getElementById("importBookBtn"),
+  agyTopBtn: document.getElementById("agyTopBtn"),
+  langToggleBtn: document.getElementById("langToggleBtn"),
+  langLabel: document.getElementById("langLabel"),
+  modelSelect: document.getElementById("modelSelect"),
+  settingsBtn: document.getElementById("settingsBtn"),
+  keyDot: document.getElementById("keyDot"),
+
+  // Library View
+  libraryView: document.getElementById("libraryView"),
+  countAll: document.getElementById("countAll"),
+  countStar: document.getElementById("countStar"),
+  countNeedsAgy: document.getElementById("countNeedsAgy"),
+  countRefined: document.getElementById("countRefined"),
+  collectionList: document.getElementById("collectionList"),
+  newColBtn: document.getElementById("newColBtn"),
+  tagCloud: document.getElementById("tagCloud"),
+  libProfileSummary: document.getElementById("libProfileSummary"),
+  ingestBanner: document.getElementById("ingestBanner"),
+  ingestMsg: document.getElementById("ingestMsg"),
+  ingestPct: document.getElementById("ingestPct"),
+  ingestBar: document.getElementById("ingestBar"),
+  libViewHeading: document.getElementById("libViewHeading"),
+  booksGrid: document.getElementById("booksGrid"),
+  openGlobalMemoryBtn: document.getElementById("openGlobalMemoryBtn"),
+
+  // Inspector
+  inspectorEmpty: document.getElementById("inspectorEmpty"),
+  inspectorBody: document.getElementById("inspectorBody"),
+  inspStatusBadge: document.getElementById("inspStatusBadge"),
+  inspStarBtn: document.getElementById("inspStarBtn"),
+  inspOpenBtn: document.getElementById("inspOpenBtn"),
+  inspAgyBtn: document.getElementById("inspAgyBtn"),
+  inspStats: document.getElementById("inspStats"),
+  inspIsbn: document.getElementById("inspIsbn"),
+  inspLookupIsbnBtn: document.getElementById("inspLookupIsbnBtn"),
+  inspIsbnMsg: document.getElementById("inspIsbnMsg"),
+  inspTitle: document.getElementById("inspTitle"),
+  inspAuthors: document.getElementById("inspAuthors"),
+  inspYear: document.getElementById("inspYear"),
+  inspCategory: document.getElementById("inspCategory"),
+  inspPublisher: document.getElementById("inspPublisher"),
+  inspTags: document.getElementById("inspTags"),
+  inspColChecks: document.getElementById("inspColChecks"),
+  inspSaveBtn: document.getElementById("inspSaveBtn"),
+  inspSavedMsg: document.getElementById("inspSavedMsg"),
+  inspBibtex: document.getElementById("inspBibtex"),
+  copyBibtexBtn: document.getElementById("copyBibtexBtn"),
+  exportMdBtn: document.getElementById("exportMdBtn"),
+  exportAnkiBtn: document.getElementById("exportAnkiBtn"),
+  exportBibBtn: document.getElementById("exportBibBtn"),
+  inspDeleteBtn: document.getElementById("inspDeleteBtn"),
+
+  // Reader View
+  readerView: document.getElementById("readerView"),
+  tocSidebar: document.getElementById("tocSidebar"),
+  chapterNav: document.getElementById("chapterNav"),
+  tocNav: document.getElementById("tocNav"),
+  readerScroll: document.getElementById("readerScroll"),
+  bookContent: document.getElementById("bookContent"),
+  prevChBtn: document.getElementById("prevChBtn"),
+  nextChBtn: document.getElementById("nextChBtn"),
+  tabAiBtn: document.getElementById("tabAiBtn"),
+  tabNotesBtn: document.getElementById("tabNotesBtn"),
+  tabMemoryBtn: document.getElementById("tabMemoryBtn"),
+  notesCount: document.getElementById("notesCount"),
+  memoryCount: document.getElementById("memoryCount"),
+  aiPanel: document.getElementById("aiPanel"),
+  notesPanel: document.getElementById("notesPanel"),
+  memoryPanel: document.getElementById("memoryPanel"),
+  contextPreview: document.getElementById("contextPreview"),
+  crossRefBox: document.getElementById("crossRefBox"),
+  chatMessages: document.getElementById("chatMessages"),
+  askForm: document.getElementById("askForm"),
+  replyBanner: document.getElementById("replyBanner"),
+  replyBannerText: document.getElementById("replyBannerText"),
+  clearReplyBtn: document.getElementById("clearReplyBtn"),
+  questionInput: document.getElementById("questionInput"),
+  sendBtn: document.getElementById("sendBtn"),
+  highlightsList: document.getElementById("highlightsList"),
+  notesList: document.getElementById("notesList"),
+  readerExportMdBtn: document.getElementById("readerExportMdBtn"),
+  readerExportAnkiBtn: document.getElementById("readerExportAnkiBtn"),
+  profileDepthBadge: document.getElementById("profileDepthBadge"),
+  profileBox: document.getElementById("profileBox"),
+  quotaGrid: document.getElementById("quotaGrid"),
+  memoryList: document.getElementById("memoryList"),
+  clearMemoryBtn: document.getElementById("clearMemoryBtn"),
+
+  // Popovers & Modals
+  selectionPopover: document.getElementById("selectionPopover"),
+  replyPopover: document.getElementById("replyPopover"),
+  replyQuoteBtn: document.getElementById("replyQuoteBtn"),
+
+  importModal: document.getElementById("importModal"),
+  closeImportModalBtn: document.getElementById("closeImportModalBtn"),
+  importIsbn: document.getElementById("importIsbn"),
+  lookupImportIsbnBtn: document.getElementById("lookupImportIsbnBtn"),
+  importIsbnBadge: document.getElementById("importIsbnBadge"),
+  importPdfPath: document.getElementById("importPdfPath"),
+  importPdfFile: document.getElementById("importPdfFile"),
+  importFileBadge: document.getElementById("importFileBadge"),
+  browsePdfBtn: document.getElementById("browsePdfBtn"),
+  importTitle: document.getElementById("importTitle"),
+  importAuthors: document.getElementById("importAuthors"),
+  importCollection: document.getElementById("importCollection"),
+  importPublisher: document.getElementById("importPublisher"),
+  importYear: document.getElementById("importYear"),
+  importCategory: document.getElementById("importCategory"),
+  importTags: document.getElementById("importTags"),
+  startImportBtn: document.getElementById("startImportBtn"),
+  importMsg: document.getElementById("importMsg"),
+
+  agyModal: document.getElementById("agyModal"),
+  closeAgyModalBtn: document.getElementById("closeAgyModalBtn"),
+  agyBookLabel: document.getElementById("agyBookLabel"),
+  agyCustomNote: document.getElementById("agyCustomNote"),
+  agyPromptBox: document.getElementById("agyPromptBox"),
+  agyPromptOutput: document.getElementById("agyPromptOutput"),
+  submitAgyBtn: document.getElementById("submitAgyBtn"),
+  copyAgyPromptBtn: document.getElementById("copyAgyPromptBtn"),
+
+  imgLightbox: document.getElementById("imgLightbox"),
+  lightboxTitle: document.getElementById("lightboxTitle"),
+  lbZoomOutBtn: document.getElementById("lbZoomOutBtn"),
+  lbZoomPct: document.getElementById("lbZoomPct"),
+  lbZoomInBtn: document.getElementById("lbZoomInBtn"),
+  lbFitBtn: document.getElementById("lbFitBtn"),
+  lbActualBtn: document.getElementById("lbActualBtn"),
+  lbAskAiBtn: document.getElementById("lbAskAiBtn"),
+  lbVoiceBtn: document.getElementById("lbVoiceBtn"),
+  lbCloseBtn: document.getElementById("lbCloseBtn"),
+  lightboxStage: document.getElementById("lightboxStage"),
+  lightboxImg: document.getElementById("lightboxImg"),
+  agyMsg: document.getElementById("agyMsg"),
+
+  liveVoiceTopBtn: document.getElementById("liveVoiceTopBtn"),
+  liveTopDot: document.getElementById("liveTopDot"),
+  liveVoiceModal: document.getElementById("liveVoiceModal"),
+  closeLiveVoiceBtn: document.getElementById("closeLiveVoiceBtn"),
+  liveOrbMini: document.getElementById("liveOrbMini"),
+  liveStatusText: document.getElementById("liveStatusText"),
+  liveModelSelect: document.getElementById("liveModelSelect"),
+  liveVoiceSelect: document.getElementById("liveVoiceSelect"),
+  liveVadSelect: document.getElementById("liveVadSelect"),
+  liveWave: document.getElementById("liveWave"),
+  liveContextChip: document.getElementById("liveContextChip"),
+  liveTranscript: document.getElementById("liveTranscript"),
+  liveConnectBtn: document.getElementById("liveConnectBtn"),
+  livePttBtn: document.getElementById("livePttBtn"),
+  liveMuteBtn: document.getElementById("liveMuteBtn"),
+  liveSendCtxBtn: document.getElementById("liveSendCtxBtn"),
+  liveTextForm: document.getElementById("liveTextForm"),
+  liveTextInput: document.getElementById("liveTextInput"),
+
+  globalMemModal: document.getElementById("globalMemModal"),
+  closeGlobalMemBtn: document.getElementById("closeGlobalMemBtn"),
+  globalMemContent: document.getElementById("globalMemContent"),
+
+  settingsModal: document.getElementById("settingsModal"),
+  closeModalBtn: document.getElementById("closeModalBtn"),
+  apiKeyInput: document.getElementById("apiKeyInput"),
+  defaultModelInput: document.getElementById("defaultModelInput"),
+  saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+  currentKeyInfo: document.getElementById("currentKeyInfo"),
+  settingsMsg: document.getElementById("settingsMsg"),
+};
+
+function escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function statusLabel(st) {
+  if (st === "agy_refined") return "✨ تاییدشده Antigravity";
+  if (st === "needs_agy") return "🟡 در صف Antigravity";
+  if (st === "reference_only") return "🔖 مرجع بدون PDF";
+  if (st === "processing") return "⏳ در حال پردازش...";
+  if (st === "error") return "⚠️ خطا";
+  return "✅ آماده مطالعه";
+}
+
+function setPickedPdf(file) {
+  state.pickedFileObj = file;
+  if (!file) {
+    els.importFileBadge.classList.add("hidden");
+    els.importFileBadge.textContent = "";
+    return;
+  }
+  const mb = (file.size / (1024 * 1024)).toFixed(1);
+  els.importFileBadge.textContent = `📄 فایل انتخاب‌شده: ${file.name} (${mb} MB)`;
+  els.importFileBadge.classList.remove("hidden");
+  els.importPdfPath.value = file.name;
+  if (!els.importTitle.value.trim()) {
+    els.importTitle.value = file.name.replace(/\.pdf$/i, "").replace(/[_]+/g, " ");
+  }
+}
+
+function openImportModal(prefillBook = null) {
+  setPickedPdf(null);
+  state.attachBookId = prefillBook ? prefillBook.id : "";
+  els.importIsbn.value = prefillBook?.isbn || "";
+  els.importIsbnBadge.classList.add("hidden");
+  els.importIsbnBadge.textContent = "";
+  els.importPdfPath.value = "";
+  els.importTitle.value = prefillBook?.title || "";
+  els.importAuthors.value = prefillBook?.authors || "";
+  els.importPublisher.value = prefillBook?.publisher || "";
+  els.importYear.value = prefillBook?.year || "";
+  els.importCategory.value = prefillBook?.category || "";
+  els.importTags.value = (prefillBook?.tags || []).join(", ");
+  els.importMsg.textContent = "";
+  els.startImportBtn.textContent = prefillBook ? "📎 اتصال PDF و پردازش کتاب" : "افزودن کتاب به کتابخانه";
+  els.importModal.classList.remove("hidden");
+}
+
+async function lookupIsbnMetadata(rawIsbn) {
+  const cleaned = String(rawIsbn || "").trim();
+  if (!cleaned) return { ok: false, error: "لطفاً کد ISBN را وارد کنید." };
+  const res = await fetch(`/api/isbn-lookup?isbn=${encodeURIComponent(cleaned)}`);
+  const raw = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    if (res.status === 404) {
+      return { ok: false, error: "سرور برنامه هنوز با نسخه قدیمی در حال اجراست — پنجره را کامل ببندید و دوباره باز کنید." };
+    }
+    return { ok: false, error: `پاسخ نامعتبر از سرور (کد ${res.status})` };
+  }
+  if (!res.ok || !data || data.error) {
+    return { ok: false, error: (data && data.error) || "اطلاعاتی برای این ISBN پیدا نشد." };
+  }
+  return { ok: true, data };
+}
+
+function mergeTagsCsv(existingCsv, newTags) {
+  const seen = new Set();
+  const out = [];
+  for (const t of [...String(existingCsv || "").split(","), ...(newTags || [])]) {
+    const clean = String(t || "").trim();
+    if (clean && !seen.has(clean.toLowerCase())) {
+      seen.add(clean.toLowerCase());
+      out.push(clean);
+    }
+  }
+  return out.join(", ");
+}
+
+function renderMarkdownWithMath(md) {
+  const mathTokens = [];
+  let protectedTxt = String(md)
+    .replace(/\$\$([\s\S]*?)\$\$/g, (m) => {
+      const idx = mathTokens.length;
+      mathTokens.push(m);
+      return `@@M_DISP_${idx}@@`;
+    })
+    .replace(/(?<!\\)\$([^\n$]+?)(?<!\\)\$/g, (m) => {
+      const idx = mathTokens.length;
+      mathTokens.push(m);
+      return `@@M_INL_${idx}@@`;
+    });
+
+  let html = escHtml(protectedTxt);
+  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/(?<!\w)\*([^*\n]+?)\*(?!\w)/g, "<em>$1</em>");
+
+  const lines = html.split(/\r?\n/);
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+  const closeLists = () => {
+    if (inUl) { out.push("</ul>"); inUl = false; }
+    if (inOl) { out.push("</ol>"); inOl = false; }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) { closeLists(); continue; }
+    if (/^#{1,4}\s+/.test(line)) {
+      closeLists();
+      out.push(`<h4>${line.replace(/^#{1,4}\s+/, "")}</h4>`);
+    } else if (/^[-*•]\s+/.test(line)) {
+      if (inOl) { out.push("</ol>"); inOl = false; }
+      if (!inUl) { out.push("<ul>"); inUl = true; }
+      out.push(`<li>${line.replace(/^[-*•]\s+/, "")}</li>`);
+    } else if (/^\d+[.)]\s+/.test(line)) {
+      if (inUl) { out.push("</ul>"); inUl = false; }
+      if (!inOl) { out.push("<ol>"); inOl = true; }
+      out.push(`<li>${line.replace(/^\d+[.)]\s+/, "")}</li>`);
+    } else {
+      closeLists();
+      out.push(`<p>${line}</p>`);
+    }
+  }
+  closeLists();
+
+  let joined = out.join("\n");
+  joined = joined.replace(/@@M_(?:DISP|INL)_(\d+)@@/g, (_, idx) => escHtml(mathTokens[Number(idx)]));
+  return joined;
+}
+
+function applyKatex(container) {
+  if (typeof renderMathInElement === "function") {
+    try {
+      renderMathInElement(container, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false },
+          { left: "\\(", right: "\\)", display: false },
+          { left: "\\[", right: "\\]", display: true },
+        ],
+        throwOnError: false,
+      });
+    } catch (_) {}
+  }
+}
+
+/* =========================================================
+   ZOTERO LIBRARY VIEW LOGIC
+   ========================================================= */
+async function loadLibrary() {
+  const res = await fetch("/api/library");
+  const data = await res.json();
+  state.books = data.books || [];
+  state.collections = data.collections || [];
+  if (!state.selectedBookId && state.books.length) {
+    state.selectedBookId = state.books[0].id;
+  }
+  renderLibrarySidebar();
+  renderBooksGrid();
+  renderInspector();
+  populateCollectionSelects();
+}
+
+function populateCollectionSelects() {
+  els.importCollection.innerHTML = `<option value="">بدون کالکشن</option>`;
+  for (const c of state.collections) {
+    const opt = document.createElement("option");
+    opt.value = c.id;
+    opt.textContent = `${c.icon} ${c.name}`;
+    els.importCollection.appendChild(opt);
+  }
+}
+
+function getFilteredBooks() {
+  const f = state.activeFilter;
+  return state.books.filter((b) => {
+    if (f === "all") return true;
+    if (f === "starred") return Number(b.starred) === 1;
+    if (f === "needs_agy") return b.status === "needs_agy";
+    if (f === "agy_refined") return b.status === "agy_refined";
+    if (f.startsWith("col:")) return (b.collections || []).includes(f.slice(4));
+    if (f.startsWith("tag:")) return (b.tags || []).includes(f.slice(4));
+    return true;
+  });
+}
+
+function renderLibrarySidebar() {
+  els.countAll.textContent = state.books.length;
+  els.countStar.textContent = state.books.filter((b) => Number(b.starred) === 1).length;
+  els.countNeedsAgy.textContent = state.books.filter((b) => b.status === "needs_agy").length;
+  els.countRefined.textContent = state.books.filter((b) => b.status === "agy_refined").length;
+
+  document.querySelectorAll(".lib-filter-btn[data-filter]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.filter === state.activeFilter);
+  });
+
+  els.collectionList.innerHTML = "";
+  for (const c of state.collections) {
+    const btn = document.createElement("button");
+    btn.className = `lib-filter-btn ${state.activeFilter === "col:" + c.id ? "active" : ""}`;
+    btn.innerHTML = `<span>${escHtml(c.icon)} ${escHtml(c.name)}</span><span class="lib-count">${c.book_count || 0}</span>`;
+    btn.onclick = () => {
+      state.activeFilter = "col:" + c.id;
+      renderLibrarySidebar();
+      renderBooksGrid();
+    };
+    els.collectionList.appendChild(btn);
+  }
+
+  const tagCounts = new Map();
+  for (const b of state.books) {
+    for (const t of (b.tags || [])) {
+      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+    }
+  }
+  els.tagCloud.innerHTML = "";
+  for (const [tag, cnt] of tagCounts.entries()) {
+    const chip = document.createElement("button");
+    chip.className = `topic-chip tag-btn ${state.activeFilter === "tag:" + tag ? "active" : ""}`;
+    chip.textContent = `#${tag} (${cnt})`;
+    chip.onclick = () => {
+      state.activeFilter = state.activeFilter === "tag:" + tag ? "all" : "tag:" + tag;
+      renderLibrarySidebar();
+      renderBooksGrid();
+    };
+    els.tagCloud.appendChild(chip);
+  }
+}
+
+function renderBooksGrid() {
+  const list = getFilteredBooks();
+  els.booksGrid.innerHTML = "";
+  if (!list.length) {
+    els.booksGrid.innerHTML = `<div class="empty-hero" style="grid-column:1/-1; padding:48px;"><div class="empty-hero-icon">📚</div><div class="empty-hero-title">کتابی در این بخش وجود ندارد</div><div class="empty-hint">با دکمه «+ افزودن کتاب» یک فایل PDF انتخاب کنید.</div></div>`;
+    return;
+  }
+
+  for (const b of list) {
+    const card = document.createElement("div");
+    card.className = `book-card ${b.id === state.selectedBookId ? "selected" : ""}`;
+    card.dataset.bookId = b.id;
+    const initials = (b.title || "BK").slice(0, 2).toUpperCase();
+    const tagsHtml = (b.tags || []).slice(0, 3).map((t) => `<span class="topic-chip skip">#${escHtml(t)}</span>`).join("");
+    card.innerHTML = `
+      <div class="book-card-top">
+        <div class="book-spine" style="background:${escHtml(b.cover_color || "#2563eb")}">${escHtml(initials)}</div>
+        <div class="book-card-info">
+          <div class="book-card-title">${escHtml(b.title)}</div>
+          <div class="book-card-authors">${escHtml(b.authors || "نامشخص")} ${b.year ? `· ${escHtml(b.year)}` : ""}</div>
+        </div>
+        <span style="font-size:15px;">${Number(b.starred) ? "⭐" : ""}</span>
+      </div>
+      <div class="book-card-meta">
+        <span class="status-pill ${escHtml(b.status)}">${statusLabel(b.status)}</span>
+        <span>${b.total_chapters} فصل</span>
+        <span>${b.total_pages} صفحه</span>
+        <span>${b.total_graphics} شکل</span>
+      </div>
+      ${tagsHtml ? `<div class="chip-row">${tagsHtml}</div>` : ""}
+      <div class="book-card-actions">
+        <button class="primary-btn card-open-btn" style="flex:1">${b.status === "reference_only" ? "📎 اتصال PDF" : "📖 مطالعه"}</button>
+        <button class="mini-btn card-agy-btn" title="ارسال برای اصلاح حرفه‌ای به Antigravity">✨ Antigravity</button>
+      </div>
+    `;
+    card.onclick = (e) => {
+      if (e.target.closest("button")) return;
+      state.selectedBookId = b.id;
+      renderBooksGrid();
+      renderInspector();
+    };
+    const openOrAttach = () => b.status === "reference_only"
+      ? openImportModal(b)
+      : openBook(b.id, b.progress_chapter_id, b.progress_block_id);
+    card.ondblclick = openOrAttach;
+    card.querySelector(".card-open-btn").onclick = openOrAttach;
+    card.querySelector(".card-agy-btn").onclick = () => openAgyModal(b.id);
+    els.booksGrid.appendChild(card);
+  }
+}
+
+function renderInspector() {
+  const b = state.books.find((x) => x.id === state.selectedBookId);
+  if (!b) {
+    els.inspectorEmpty.classList.remove("hidden");
+    els.inspectorBody.classList.add("hidden");
+    return;
+  }
+  els.inspectorEmpty.classList.add("hidden");
+  els.inspectorBody.classList.remove("hidden");
+  els.inspStatusBadge.className = `status-pill ${b.status}`;
+  els.inspStatusBadge.textContent = statusLabel(b.status);
+  els.inspStarBtn.textContent = Number(b.starred) ? "⭐" : "☆";
+  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول`;
+  els.inspIsbn.value = b.isbn || "";
+  els.inspIsbnMsg.textContent = "";
+  els.inspTitle.value = b.title || "";
+  els.inspAuthors.value = b.authors || "";
+  els.inspYear.value = b.year || "";
+  els.inspCategory.value = b.category || "";
+  els.inspPublisher.value = b.publisher || "";
+  els.inspTags.value = (b.tags || []).join(", ");
+  els.inspBibtex.textContent = b.bibtex || "";
+  els.inspSavedMsg.textContent = "";
+  els.inspOpenBtn.textContent = b.status === "reference_only" ? "📎 اتصال فایل PDF" : "📖 باز کردن کتاب";
+
+  els.inspColChecks.innerHTML = "";
+  for (const c of state.collections) {
+    const lbl = document.createElement("label");
+    lbl.className = "col-check-chip";
+    const checked = (b.collections || []).includes(c.id) ? "checked" : "";
+    lbl.innerHTML = `<input type="checkbox" value="${escHtml(c.id)}" ${checked} /> ${escHtml(c.icon)} ${escHtml(c.name)}`;
+    els.inspColChecks.appendChild(lbl);
+  }
+}
+
+function showLibraryView() {
+  state.view = "library";
+  els.libraryView.classList.remove("hidden");
+  els.readerView.classList.add("hidden");
+  els.backToLibBtn.classList.add("hidden");
+  els.toggleTocBtn.classList.add("hidden");
+  els.chapterSelect.classList.add("hidden");
+  els.agyTopBtn.classList.add("hidden");
+  els.brandTitle.textContent = "SmartBook Studio";
+  els.brandSub.textContent = "Zotero + AI Academic Library";
+  els.searchInput.placeholder = "Search all books, formulas, or page #...";
+  loadLibrary();
+  loadMemorySnapshot();
+}
+
+/* =========================================================
+   READER VIEW LOGIC (BOOK + HIGHLIGHTS + AI + MEMORY)
+   ========================================================= */
+async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
+  const book = state.books.find((x) => x.id === bookId) || (await (await fetch("/api/library")).json()).books.find((x) => x.id === bookId);
+  if (!book) return;
+  if (book.status === "reference_only") {
+    openImportModal(book);
+    return;
+  }
+  state.activeBook = book;
+  state.selectedBookId = book.id;
+  state.view = "reader";
+
+  els.libraryView.classList.add("hidden");
+  els.readerView.classList.remove("hidden");
+  els.backToLibBtn.classList.remove("hidden");
+  els.toggleTocBtn.classList.remove("hidden");
+  els.chapterSelect.classList.remove("hidden");
+  els.agyTopBtn.classList.remove("hidden");
+  els.brandTitle.textContent = book.title;
+  els.searchInput.placeholder = `Search in library or '${book.title.slice(0, 20)}...'`;
+
+  const [idxRes, notesRes] = await Promise.all([
+    fetch(`/books/${encodeURIComponent(book.id)}/book_index.json`),
+    fetch(`/api/notes?book_id=${encodeURIComponent(book.id)}`),
+  ]);
+  const idxData = await idxRes.json();
+  const notesData = await notesRes.json();
+
+  state.chaptersMeta = idxData.chapters || [];
+  state.notes = notesData.notes || [];
+  renderChapterNav();
+
+  const targetCh = preferredChId && state.chaptersMeta.some((c) => c.id === preferredChId)
+    ? preferredChId
+    : (book.progress_chapter_id && state.chaptersMeta.some((c) => c.id === book.progress_chapter_id)
+      ? book.progress_chapter_id
+      : (state.chaptersMeta[0] ? state.chaptersMeta[0].id : ""));
+
+  if (targetCh) {
+    await loadChapter(targetCh, !preferredBlockId);
+    if (preferredBlockId) {
+      await jumpToBlock(book.id, targetCh, preferredBlockId);
+    }
+  }
+  await refreshBookNotesAndHighlights();
+}
+
+function renderChapterNav() {
+  els.chapterSelect.innerHTML = "";
+  els.chapterNav.innerHTML = "";
+  state.chaptersMeta.forEach((ch) => {
+    const opt = document.createElement("option");
+    opt.value = ch.id;
+    opt.textContent = ch.num === "Refs" ? "Refs · Problems" : `Ch. ${ch.num}: ${ch.title}`;
+    els.chapterSelect.appendChild(opt);
+
+    const pill = document.createElement("div");
+    pill.className = `ch-pill ${ch.id === state.activeChapterId ? "active" : ""}`;
+    pill.dataset.chId = ch.id;
+    pill.innerHTML = `<span class="ch-num-tag">${escHtml(ch.num)}</span><span>${escHtml(ch.title)}</span>`;
+    pill.onclick = () => loadChapter(ch.id, true);
+    els.chapterNav.appendChild(pill);
+  });
+}
+
+async function loadChapter(chapterId, scrollToTop = true) {
+  if (!state.activeBook) return;
+  const meta = state.chaptersMeta.find((c) => c.id === chapterId) || state.chaptersMeta[0];
+  if (!meta) return;
+
+  state.activeChapterId = meta.id;
+  state.activeChapterTitle = meta.num === "Refs" ? meta.title : `Chapter ${meta.num}: ${meta.title}`;
+  els.chapterSelect.value = meta.id;
+  els.brandSub.textContent = `${state.activeChapterTitle} · ${meta.block_count} blocks`;
+  document.querySelectorAll(".ch-pill").forEach((el) => el.classList.toggle("active", el.dataset.chId === meta.id));
+
+  const idx = state.chaptersMeta.findIndex((c) => c.id === meta.id);
+  els.prevChBtn.disabled = idx <= 0;
+  els.nextChBtn.disabled = idx >= state.chaptersMeta.length - 1;
+  els.bookContent.innerHTML = `<div class="loading-box">Loading ${escHtml(state.activeChapterTitle)}...</div>`;
+
+  const [chRes, hlRes] = await Promise.all([
+    fetch(`/books/${encodeURIComponent(state.activeBook.id)}/chapters/${encodeURIComponent(meta.id)}.json`),
+    fetch(`/api/highlights?book_id=${encodeURIComponent(state.activeBook.id)}&chapter_id=${encodeURIComponent(meta.id)}`),
+  ]);
+  const chData = await chRes.json();
+  const hlData = await hlRes.json();
+
+  state.blocks = chData.blocks || [];
+  state.highlights = hlData.highlights || [];
+  state.blockIndexById.clear();
+  state.blocks.forEach((b, i) => state.blockIndexById.set(b.id, i));
+
+  renderActiveChapter();
+  if (scrollToTop) els.readerScroll.scrollTop = 0;
+
+  // Save reading progress gently in DB
+  fetch("/api/books/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: state.activeBook.id, progress_chapter_id: meta.id }),
+  }).catch(() => {});
+}
+
+function applyHighlightsToHtml(htmlStr, blockId) {
+  const hls = state.highlights.filter((h) => h.block_id === blockId);
+  if (!hls.length) return htmlStr;
+  let out = htmlStr;
+  for (const h of hls) {
+    const q = (h.selected_text || "").trim();
+    if (!q || q.length < 3) continue;
+    const escaped = escHtml(q);
+    if (out.includes(escaped)) {
+      out = out.replace(
+        escaped,
+        `<mark class="hl-mark hl-${escHtml(h.color || "yellow")}" data-hl-id="${escHtml(h.id)}" title="کلیک برای حذف هایلایت">${escaped}</mark>`
+      );
+    }
+  }
+  return out;
+}
+
+function renderActiveChapter() {
+  const frag = document.createDocumentFragment();
+  const tocFrag = document.createDocumentFragment();
+
+  for (const b of state.blocks) {
+    const el = document.createElement("div");
+    el.id = b.id;
+    el.dataset.blockId = b.id;
+
+    if (b.kind === "page_sep") {
+      el.className = "blk-page-sep";
+      el.textContent = b.html;
+    } else if (b.kind === "graphic" || b.kind === "table") {
+      el.className = "blk-graphic";
+      const img = document.createElement("img");
+      img.src = `/books/${encodeURIComponent(state.activeBook.id)}/${b.img}`;
+      if (b.w && b.h) {
+        img.style.width = `${b.w}px`;
+        img.style.aspectRatio = `${b.w} / ${b.h}`;
+      }
+      img.alt = `${b.kind === "table" ? "Table" : "Graphic"} on page ${b.book_page}`;
+      img.title = "برای بزرگنمایی یا ارسال به ندای کتاب کلیک کنید";
+
+      const imgSrc = `/books/${encodeURIComponent(state.activeBook.id)}/${b.img}`;
+      const lbTitle = `${b.kind === "table" ? "جدول" : "شکل / فرمول"} · صفحه ${b.book_page}`;
+      const figureCtxText = getSurroundingContext(b.id);
+
+      const triggerAskFigure = () => {
+        setActiveContext({
+          bookId: state.activeBook.id,
+          bookTitle: state.activeBook.title,
+          chapterId: state.activeChapterId,
+          chapterTitle: state.activeChapterTitle,
+          blockId: b.id,
+          bookPage: b.book_page,
+          section: b.section,
+          selectedText: "",
+          contextText: figureCtxText,
+          imagePath: b.img,
+        });
+        askGemini({ mode: "figure" });
+      };
+
+      const triggerVoiceFigure = () => {
+        setActiveContext({
+          bookId: state.activeBook.id,
+          bookTitle: state.activeBook.title,
+          chapterId: state.activeChapterId,
+          chapterTitle: state.activeChapterTitle,
+          blockId: b.id,
+          bookPage: b.book_page,
+          section: b.section,
+          selectedText: "",
+          contextText: figureCtxText,
+          imagePath: b.img,
+        });
+        openLiveVoiceModal({
+          autoStart: true,
+          discussImageCtx: {
+            book_id: state.activeBook.id,
+            book_title: state.activeBook.title,
+            chapter_id: state.activeChapterId || "",
+            chapter_title: state.activeChapterTitle || "",
+            book_page: b.book_page || "",
+            section: b.section || "",
+            image_path: b.img,
+            image_src: imgSrc,
+            context_text: figureCtxText,
+            kind_label: b.kind === "table" ? "جدول" : "شکل / فرمول",
+            announce: true,
+          },
+        });
+      };
+
+      img.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure);
+
+      const actRow = document.createElement("div");
+      actRow.className = "blk-graphic-actions";
+
+      const zoomBtn = document.createElement("button");
+      zoomBtn.className = "graphic-zoom-btn";
+      zoomBtn.textContent = "🔍 بزرگنمایی";
+      zoomBtn.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure);
+
+      const btn = document.createElement("button");
+      btn.className = "graphic-ask-btn";
+      btn.textContent = b.kind === "table"
+        ? "✨ تحلیل داده‌های این جدول با هوش مصنوعی"
+        : "✨ تحلیل این شکل / طرحواره با هوش مصنوعی";
+      btn.onclick = triggerAskFigure;
+
+      const voiceBtn = document.createElement("button");
+      voiceBtn.className = "graphic-voice-btn";
+      voiceBtn.textContent = "🎙️ بحث در ندای کتاب";
+      voiceBtn.onclick = triggerVoiceFigure;
+
+      actRow.appendChild(zoomBtn);
+      actRow.appendChild(btn);
+      actRow.appendChild(voiceBtn);
+      el.appendChild(img);
+      el.appendChild(actRow);
+    } else {
+      const clsMap = {
+        h1: "blk-h1", h2: "blk-h2", h3: "blk-h3",
+        para: "blk-para", problem: "blk-para blk-problem",
+        caption: "blk-caption", footnote: "blk-footnote",
+      };
+      el.className = clsMap[b.kind] || "blk-para";
+      el.innerHTML = applyHighlightsToHtml(b.html, b.id);
+
+      if (b.kind === "h2" || b.kind === "h3") {
+        const tocLink = document.createElement("a");
+        tocLink.className = `toc-item lvl-${b.kind}`;
+        tocLink.textContent = b.text;
+        tocLink.onclick = () => {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          document.querySelectorAll(".toc-item.active").forEach((x) => x.classList.remove("active"));
+          tocLink.classList.add("active");
+        };
+        tocFrag.appendChild(tocLink);
+      }
+    }
+    frag.appendChild(el);
+  }
+
+  els.bookContent.innerHTML = "";
+  els.bookContent.appendChild(frag);
+  els.tocNav.innerHTML = "";
+  els.tocNav.appendChild(tocFrag);
+
+  els.bookContent.querySelectorAll(".hl-mark").forEach((mk) => {
+    mk.onclick = async (e) => {
+      e.stopPropagation();
+      const hid = mk.dataset.hlId;
+      if (hid && confirm("این هایلایت حذف شود؟")) {
+        await deleteHighlight(hid);
+      }
+    };
+  });
+}
+
+function getSurroundingContext(blockId) {
+  const idx = state.blockIndexById.get(blockId);
+  if (idx === undefined) return "";
+  const slice = state.blocks.slice(Math.max(0, idx - 3), Math.min(state.blocks.length, idx + 4));
+  return slice.filter((b) => b.kind !== "page_sep" && b.text).map((b) => b.text).join("\n\n").slice(0, 3200);
+}
+
+async function jumpToBlock(bookId, chapterId, blockId) {
+  if (!state.activeBook || state.activeBook.id !== bookId) {
+    await openBook(bookId, chapterId, blockId);
+    return;
+  }
+  if (chapterId && chapterId !== state.activeChapterId) {
+    await loadChapter(chapterId, false);
+  }
+  const target = document.getElementById(blockId);
+  if (target) {
+    document.querySelectorAll(".search-active").forEach((x) => x.classList.remove("search-active"));
+    target.classList.add("search-active");
+    target.scrollIntoView({ behavior: "instant", block: "center" });
+  }
+}
+
+/* =========================================================
+   HIGHLIGHTS & NOTES
+   ========================================================= */
+async function saveHighlight(color) {
+  const ctx = state.pendingSelection;
+  if (!ctx || !ctx.selectedText) return;
+  const res = await fetch("/api/highlights", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      book_id: ctx.bookId,
+      chapter_id: ctx.chapterId,
+      chapter_title: ctx.chapterTitle,
+      block_id: ctx.blockId,
+      book_page: ctx.bookPage,
+      section: ctx.section,
+      selected_text: ctx.selectedText,
+      color,
+    }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    state.highlights = data.highlights || [];
+    renderActiveChapter();
+    await refreshBookNotesAndHighlights();
+  }
+}
+
+async function deleteHighlight(hid) {
+  if (!state.activeBook) return;
+  await fetch(`/api/highlights?id=${encodeURIComponent(hid)}&book_id=${encodeURIComponent(state.activeBook.id)}&chapter_id=${encodeURIComponent(state.activeChapterId)}`, { method: "DELETE" });
+  const r = await fetch(`/api/highlights?book_id=${encodeURIComponent(state.activeBook.id)}&chapter_id=${encodeURIComponent(state.activeChapterId)}`);
+  state.highlights = (await r.json()).highlights || [];
+  renderActiveChapter();
+  await refreshBookNotesAndHighlights();
+}
+
+async function refreshBookNotesAndHighlights() {
+  if (!state.activeBook) return;
+  const [hRes, nRes] = await Promise.all([
+    fetch(`/api/highlights?book_id=${encodeURIComponent(state.activeBook.id)}`),
+    fetch(`/api/notes?book_id=${encodeURIComponent(state.activeBook.id)}`),
+  ]);
+  const allHighlights = (await hRes.json()).highlights || [];
+  state.notes = (await nRes.json()).notes || [];
+  els.notesCount.textContent = allHighlights.length + state.notes.length;
+
+  els.highlightsList.innerHTML = allHighlights.length
+    ? allHighlights.map((h) => `
+        <div class="note-card" style="border-right:4px solid ${h.color === 'green' ? '#4ade80' : h.color === 'blue' ? '#60a5fa' : h.color === 'pink' ? '#f472b6' : '#facc15'};">
+          <div class="note-head">
+            <span>🖍️ ${escHtml(h.chapter_title)} · ص ${escHtml(h.book_page)}</span>
+            <div>
+              <button class="mini-btn hl-jump" data-ch="${escHtml(h.chapter_id)}" data-blk="${escHtml(h.block_id)}">پرش</button>
+              <button class="mini-btn hl-del" data-id="${escHtml(h.id)}">حذف</button>
+            </div>
+          </div>
+          <div class="note-quote">${escHtml(h.selected_text)}</div>
+        </div>
+      `).join("")
+    : `<div class="empty-hint">هنوز هایلایتی در این کتاب ندارید. متن کتاب را Select کنید و یکی از دایره‌های رنگی را بزنید.</div>`;
+
+  els.highlightsList.querySelectorAll(".hl-jump").forEach((b) => {
+    b.onclick = () => jumpToBlock(state.activeBook.id, b.dataset.ch, b.dataset.blk);
+  });
+  els.highlightsList.querySelectorAll(".hl-del").forEach((b) => {
+    b.onclick = () => deleteHighlight(b.dataset.id);
+  });
+
+  els.notesList.innerHTML = state.notes.length ? "" : `<div class="empty-hint">هنوز یادداشتی از گفتگوها ذخیره نشده است.</div>`;
+  for (const n of state.notes) {
+    const card = document.createElement("div");
+    card.className = "note-card";
+    card.innerHTML = `
+      <div class="note-head">
+        <span>📌 ${escHtml(n.chapter_title)} · ص ${escHtml(n.book_page)}</span>
+        <div>
+          <button class="mini-btn jump-btn">پرش</button>
+          <button class="mini-btn del-btn">حذف</button>
+        </div>
+      </div>
+      <div class="note-quote">${escHtml(n.quote)}</div>
+      <div><strong>پرسش:</strong> ${escHtml(n.question)}</div>
+      <div class="note-ans">${renderMarkdownWithMath(n.answer)}</div>
+    `;
+    applyKatex(card.querySelector(".note-ans"));
+    card.querySelector(".jump-btn").onclick = () => jumpToBlock(n.book_id || state.activeBook.id, n.chapter_id, n.block_id);
+    card.querySelector(".del-btn").onclick = async () => {
+      await fetch(`/api/notes?id=${encodeURIComponent(n.id)}&book_id=${encodeURIComponent(state.activeBook.id)}`, { method: "DELETE" });
+      await refreshBookNotesAndHighlights();
+    };
+    els.notesList.appendChild(card);
+  }
+}
+
+/* =========================================================
+   AI TUTOR + QUOTE-REPLY + CROSS-BOOK REFS + SHARED MEMORY
+   ========================================================= */
+function setReplyQuote(text) {
+  const clean = String(text || "").trim().replace(/\s+/g, " ").slice(0, 750);
+  if (!clean) return;
+  state.replyQuote = clean;
+  els.replyBannerText.textContent = clean.length > 180 ? clean.slice(0, 180) + "..." : clean;
+  els.replyBanner.classList.remove("hidden");
+  els.questionInput.placeholder = "سؤال خود را درباره این قسمت از جواب هوش مصنوعی بنویسید...";
+  els.questionInput.focus();
+}
+
+function clearReplyQuote() {
+  state.replyQuote = "";
+  els.replyBannerText.textContent = "";
+  els.replyBanner.classList.add("hidden");
+  els.questionInput.placeholder = "سؤالتان درباره متن انتخاب‌شده را بنویسید...";
+}
+
+function buildUserBubbleContent(displayQ, replyQuoteText) {
+  const frag = document.createDocumentFragment();
+  if (replyQuoteText) {
+    const qBox = document.createElement("div");
+    qBox.className = "user-reply-quote";
+    const snippet = replyQuoteText.length > 170 ? replyQuoteText.slice(0, 170) + "..." : replyQuoteText;
+    qBox.innerHTML = `<div class="user-reply-quote-lbl">↩️ ریپلای به پاسخ هوش مصنوعی</div><div>${escHtml(snippet)}</div>`;
+    frag.appendChild(qBox);
+  }
+  const qTxt = document.createElement("div");
+  qTxt.textContent = displayQ;
+  frag.appendChild(qTxt);
+  return frag;
+}
+
+function appendRestoredMessages(historyItems) {
+  if (!Array.isArray(historyItems) || !historyItems.length) return;
+  const div = document.createElement("div");
+  div.className = "memory-divider";
+  div.textContent = `🧠 ${historyItems.length} گفتگوی قبلی درباره این بخش بازیابی شد`;
+  els.chatMessages.appendChild(div);
+
+  for (const h of historyItems) {
+    const uBubble = document.createElement("div");
+    uBubble.className = "msg-bubble msg-user";
+    uBubble.appendChild(buildUserBubbleContent(h.question || "سؤال قبلی", h.reply_to_quote || ""));
+    els.chatMessages.appendChild(uBubble);
+
+    const aBubble = document.createElement("div");
+    aBubble.className = `msg-bubble msg-ai ${state.lang === "en" ? "ltr-ans" : ""}`;
+    aBubble.innerHTML =
+      `<div class="ai-meta-bar" dir="rtl"><span class="meta-pill">🤖 ${escHtml(h.model || "Gemini")}</span><span>${escHtml(h.date || "")}</span></div>` +
+      `<div class="ai-ans-body">${renderMarkdownWithMath(h.answer || "")}</div>`;
+    applyKatex(aBubble.querySelector(".ai-ans-body"));
+
+    const rActions = document.createElement("div");
+    rActions.className = "msg-actions";
+    rActions.dir = "rtl";
+    const rReply = document.createElement("button");
+    rReply.className = "mini-btn";
+    rReply.textContent = "↩️ ریپلای";
+    rReply.onclick = () => setReplyQuote(h.answer || "");
+    rActions.appendChild(rReply);
+    aBubble.appendChild(rActions);
+    els.chatMessages.appendChild(aBubble);
+  }
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+function renderCrossRefs(refs) {
+  if (!Array.isArray(refs) || !refs.length) {
+    els.crossRefBox.classList.add("hidden");
+    els.crossRefBox.innerHTML = "";
+    return;
+  }
+  els.crossRefBox.classList.remove("hidden");
+  els.crossRefBox.innerHTML = `<div><strong>🔗 مرتبط در سایر کتاب‌های کتابخانه شما:</strong></div>`;
+  for (const r of refs.slice(0, 3)) {
+    const a = document.createElement("a");
+    a.className = "crossref-link";
+    a.textContent = `↗ ${r.book_title} · ص ${r.book_page}: ${r.snippet.slice(0, 75)}...`;
+    a.onclick = () => jumpToBlock(r.book_id, r.chapter_id, r.block_id);
+    els.crossRefBox.appendChild(a);
+  }
+}
+
+async function setActiveContext(ctx) {
+  state.activeSelection = ctx;
+  state.lastInteractionId = "";
+  state.lastUsedModel = "";
+  clearReplyQuote();
+  els.chatMessages.innerHTML = "";
+  els.crossRefBox.classList.add("hidden");
+  els.contextPreview.classList.remove("empty");
+
+  let html = `<div class="quote-meta">${escHtml(ctx.chapterTitle)} · صفحه ${escHtml(ctx.bookPage)} · ${escHtml(ctx.section)}</div>`;
+  if (ctx.imagePath) {
+    html += `<img class="quote-img" src="/books/${encodeURIComponent(ctx.bookId)}/${escHtml(ctx.imagePath)}" alt="Scheme preview" />`;
+  }
+  if (ctx.selectedText) {
+    html += `<div class="quote-chip">${escHtml(ctx.selectedText)}</div>`;
+  }
+  els.contextPreview.innerHTML = html;
+  const qImg = els.contextPreview.querySelector(".quote-img");
+  if (qImg) {
+    qImg.title = "برای بزرگنمایی کلیک کنید";
+    qImg.onclick = () => openImageLightbox(qImg.src, `پیش‌نمایش تصویر · صفحه ${ctx.bookPage || ""}`, null);
+  }
+  switchTab("ai");
+
+  if (ctx.selectedText) {
+    fetch(`/api/crossrefs?book_id=${encodeURIComponent(ctx.bookId)}&text=${encodeURIComponent(ctx.selectedText.slice(0, 200))}`)
+      .then((r) => r.json())
+      .then((d) => renderCrossRefs(d.refs || []))
+      .catch(() => {});
+  }
+  if (ctx.blockId) {
+    try {
+      const res = await fetch(`/api/memory?book_id=${encodeURIComponent(ctx.bookId)}&block_id=${encodeURIComponent(ctx.blockId)}`);
+      const data = await res.json();
+      if (state.activeSelection && state.activeSelection.blockId === ctx.blockId && !els.chatMessages.children.length) {
+        appendRestoredMessages(data.block_history || []);
+      }
+    } catch (_) {}
+  }
+}
+
+function switchTab(tab) {
+  els.tabAiBtn.classList.toggle("active", tab === "ai");
+  els.tabNotesBtn.classList.toggle("active", tab === "notes");
+  els.tabMemoryBtn.classList.toggle("active", tab === "memory");
+  els.aiPanel.classList.toggle("active", tab === "ai");
+  els.notesPanel.classList.toggle("active", tab === "notes");
+  els.memoryPanel.classList.toggle("active", tab === "memory");
+  if (tab === "memory") loadMemorySnapshot();
+  if (tab === "notes") refreshBookNotesAndHighlights();
+}
+
+async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null }) {
+  const ctx = state.activeSelection || {
+    bookId: state.activeBook ? state.activeBook.id : "",
+    bookTitle: state.activeBook ? state.activeBook.title : "",
+    chapterId: state.activeChapterId,
+    chapterTitle: state.activeChapterTitle,
+    blockId: "",
+    bookPage: "",
+    section: "",
+    selectedText: "",
+    contextText: "",
+    imagePath: "",
+  };
+  if (!state.activeSelection && !state.replyQuote && !replyQuoteOverride) return;
+
+  const activeReplyQuote = replyQuoteOverride !== null ? replyQuoteOverride : state.replyQuote;
+  if (replyQuoteOverride === null && state.replyQuote) clearReplyQuote();
+
+  const modeLabels = {
+    explain: "💡 توضیح ساده بده",
+    mechanism: "⚗️ مکانیسم و چرایی شیمیایی رو توضیح بده",
+    translate: "🇮🇷 ترجمه دقیق فارسی",
+    figure: "🖼️ تحلیل شکل / جدول",
+  };
+  const displayQ = customQuestion || modeLabels[mode] || "سؤال";
+
+  const userBubble = document.createElement("div");
+  userBubble.className = "msg-bubble msg-user";
+  userBubble.appendChild(buildUserBubbleContent(displayQ, activeReplyQuote));
+  els.chatMessages.appendChild(userBubble);
+
+  const loadingBubble = document.createElement("div");
+  loadingBubble.className = "msg-bubble msg-ai";
+  loadingBubble.textContent = "در حال تحلیل با هوش مصنوعی...";
+  els.chatMessages.appendChild(loadingBubble);
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+
+  const slowHintTimer = setTimeout(() => {
+    if (loadingBubble.parentNode && loadingBubble.textContent.startsWith("در حال تحلیل")) {
+      loadingBubble.textContent = "در حال تحلیل دقیق و انتخاب سریع‌ترین مدل آماده...";
+    }
+  }, 8500);
+  els.sendBtn.disabled = true;
+
+  try {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        lang: state.lang,
+        model: state.model,
+        book_id: ctx.bookId,
+        book_title: ctx.bookTitle,
+        chapter_id: ctx.chapterId,
+        chapter_title: ctx.chapterTitle,
+        block_id: ctx.blockId,
+        selected_text: ctx.selectedText,
+        reply_to_quote: activeReplyQuote,
+        question: customQuestion,
+        section: ctx.section,
+        book_page: ctx.bookPage,
+        context_text: ctx.contextText,
+        image_path: ctx.imagePath || "",
+        previous_interaction_id: state.lastInteractionId,
+        last_model: state.lastUsedModel,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "خطا در ارتباط با Gemini API");
+
+    const answer = data.answer;
+    if (data.interaction_id) state.lastInteractionId = data.interaction_id;
+    if (data.model) state.lastUsedModel = data.model;
+    if (typeof data.memory_count === "number") els.memoryCount.textContent = data.memory_count;
+    if (Array.isArray(data.cross_refs) && data.cross_refs.length) renderCrossRefs(data.cross_refs);
+
+    loadingBubble.className = `msg-bubble msg-ai ${state.lang === "en" ? "ltr-ans" : ""}`;
+    const metaParts = [`<span class="meta-pill">🤖 ${escHtml(data.model || state.model)}</span>`];
+    if (data.task_label) {
+      const clsTip = data.classifier === "gemini-decision-1" ? " (Decision 1)" : "";
+      metaParts.push(`<span class="meta-pill">🧭 ${escHtml(data.task_label + clsTip)}</span>`);
+    }
+    if (data.recalled_count > 0) {
+      metaParts.push(`<span class="meta-pill mem-pill">🧠 یادآوری ${data.recalled_count} چت قبلی</span>`);
+    }
+    if (data.skipped_covered_count > 0 && !data.direct_reask) {
+      metaParts.push(`<span class="meta-pill skip-pill">🔇 بدون تکرار (${data.skipped_covered_count})</span>`);
+    } else if (data.direct_reask) {
+      metaParts.push(`<span class="meta-pill skip-pill">🎯 پاسخ به پرسش مستقیم</span>`);
+    }
+
+    let inner = `<div class="ai-meta-bar" dir="rtl">${metaParts.join("")}</div>`;
+    if (data.fallback_from) {
+      inner += `<div class="fallback-badge" dir="rtl">⚡ مدل ${escHtml(data.fallback_from)} محدود بود؛ پاسخ با ${escHtml(data.model)} تولید شد.</div>`;
+    }
+    inner += `<div class="ai-ans-body">${renderMarkdownWithMath(answer)}</div>`;
+    loadingBubble.innerHTML = inner;
+    applyKatex(loadingBubble.querySelector(".ai-ans-body"));
+    setTimeout(loadMemorySnapshot, 1800);
+
+    const actions = document.createElement("div");
+    actions.className = "msg-actions";
+    actions.dir = "rtl";
+
+    const replyBtn = document.createElement("button");
+    replyBtn.className = "mini-btn";
+    replyBtn.textContent = "↩️ ریپلای";
+    replyBtn.onclick = () => setReplyQuote(answer);
+
+    const saveBtn = document.createElement("button");
+    saveBtn.className = "mini-btn";
+    saveBtn.textContent = "📌 ذخیره یادداشت";
+    saveBtn.onclick = async () => {
+      await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          book_id: ctx.bookId,
+          book_title: ctx.bookTitle,
+          chapter_id: ctx.chapterId,
+          chapter_title: ctx.chapterTitle,
+          block_id: ctx.blockId,
+          book_page: ctx.bookPage,
+          section: ctx.section,
+          quote: ctx.selectedText || "[Figure / Scheme]",
+          question: displayQ,
+          answer,
+        }),
+      });
+      saveBtn.textContent = "✓ ذخیره شد";
+      saveBtn.disabled = true;
+      await refreshBookNotesAndHighlights();
+    };
+
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "mini-btn";
+    copyBtn.textContent = "📋 کپی";
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(answer);
+      copyBtn.textContent = "✓ کپی شد";
+      setTimeout(() => { copyBtn.textContent = "📋 کپی"; }, 1200);
+    };
+
+    actions.appendChild(replyBtn);
+    actions.appendChild(saveBtn);
+    actions.appendChild(copyBtn);
+    loadingBubble.appendChild(actions);
+  } catch (err) {
+    const isBusy = /503|429|demand|capacity/i.test(err.message);
+    const isNetDrop = /Failed to fetch|NetworkError|Load failed/i.test(err.message);
+    const headline = isBusy
+      ? "سرورهای جمینای لحظاتی شلوغ بودند."
+      : isNetDrop
+        ? "ارتباط مرورگر با سرور محلی قطع شد؛ دکمه تلاش مجدد را بزنید."
+        : "خطا در دریافت پاسخ:";
+    loadingBubble.innerHTML = `
+      <div style="color:#b91c1c; font-weight:600;">${headline}</div>
+      <div class="err-detail">${escHtml(err.message)}</div>
+      <div class="msg-actions"><button class="mini-btn retry-btn">🔄 تلاش مجدد</button></div>
+    `;
+    loadingBubble.querySelector(".retry-btn").onclick = () => {
+      userBubble.remove();
+      loadingBubble.remove();
+      askGemini({ mode, customQuestion, replyQuoteOverride: activeReplyQuote });
+    };
+  } finally {
+    clearTimeout(slowHintTimer);
+    els.sendBtn.disabled = false;
+    els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+  }
+}
+
+/* =========================================================
+   MEMORY & QUOTA RENDERING (SHARED ACROSS ALL BOOKS)
+   ========================================================= */
+function buildProfileAndQuotaHtml(snap) {
+  const prof = snap.profile || {};
+  const quotas = snap.quota_status || [];
+  const mastered = Array.isArray(prof.mastered_concepts) ? prof.mastered_concepts : [];
+  const explained = Array.isArray(prof.already_explained) ? prof.already_explained : [];
+  const focus = Array.isArray(prof.focus_areas) ? prof.focus_areas : [];
+
+  let pHtml = "";
+  if (prof.recent_summary) pHtml += `<div><strong>مسیر فعلی:</strong> ${escHtml(prof.recent_summary)}</div>`;
+  else pHtml += `<div class="empty-hint">با مطالعه کتاب‌ها و گفتگو، هوش مصنوعی سطح شما را بین همه کتاب‌ها به خاطر می‌سپارد.</div>`;
+  if (explained.length) {
+    pHtml += `<div><strong>مباحث گفته‌شده (تکرار نمی‌شوند):</strong><div class="chip-row">${explained.map((c) => `<span class="topic-chip skip">${escHtml(c)} <button class="chip-x" data-topic="${escHtml(c)}" title="بازنشانی">×</button></span>`).join("")}</div></div>`;
+  }
+  if (mastered.length) pHtml += `<div><strong>مباحث مسلط‌شده:</strong><div class="chip-row">${mastered.map((c) => `<span class="topic-chip">${escHtml(c)}</span>`).join("")}</div></div>`;
+  if (focus.length) pHtml += `<div><strong>نقاط تمرکز بیشتر:</strong><div class="chip-row">${focus.map((c) => `<span class="topic-chip focus">${escHtml(c)}</span>`).join("")}</div></div>`;
+
+  const qHtml = quotas.map((q) => {
+    const pct = Math.min(100, Math.round(((q.today || 0) / Math.max(1, q.rpd_limit || 1)) * 100));
+    const badge = q.cooldown_sec > 0
+      ? `<span class="quota-cool">⏳ استراحت <span dir="ltr">${q.cooldown_sec}s</span></span>`
+      : `<span class="quota-ok"><span class="q-dot"></span><span dir="ltr">${q.today} / ${q.rpd_limit}</span> روزانه</span>`;
+    return `
+      <div class="quota-row">
+        <div class="quota-row-top"><span class="quota-model-id">${escHtml(q.id)}</span>${badge}</div>
+        <div class="quota-role">${escHtml(q.role)} · <span dir="ltr">${q.rpm_limit} RPM</span></div>
+        <div class="quota-bar"><div class="quota-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+
+  return { pHtml, qHtml, prof };
+}
+
+function renderMemoryTab() {
+  const snap = state.memorySnap || {};
+  const { pHtml, qHtml, prof } = buildProfileAndQuotaHtml(snap);
+  const memories = snap.memories || [];
+
+  els.memoryCount.textContent = snap.memory_count ?? memories.length;
+  els.profileDepthBadge.textContent = `${prof.total_chats || 0} گفتگو`;
+  els.libProfileSummary.textContent = prof.recent_summary || `${prof.total_chats || 0} گفتگو در حافظه مشترک کل کتاب‌ها ذخیره شده است.`;
+
+  els.profileBox.innerHTML = pHtml;
+  els.profileBox.querySelectorAll(".chip-x").forEach((btn) => {
+    btn.onclick = () => removeExplainedTopic(btn.dataset.topic);
+  });
+  els.quotaGrid.innerHTML = qHtml;
+
+  if (!memories.length) {
+    els.memoryList.innerHTML = `<div class="empty-hint">هنوز گفتگویی ثبت نشده است.</div>`;
+    return;
+  }
+  els.memoryList.innerHTML = "";
+  for (const m of memories.slice(0, 30)) {
+    const card = document.createElement("div");
+    card.className = "mem-card";
+    card.innerHTML = `
+      <div class="mem-card-head">
+        <span>${escHtml(m.book_title || "کتاب")} · ص ${escHtml(m.book_page || "?")}</span>
+        <div>
+          <button class="mini-btn mem-jump">باز کردن</button>
+          <button class="mini-btn mem-del">حذف</button>
+        </div>
+      </div>
+      <div><strong>پرسش:</strong> ${escHtml(m.question || "")}</div>
+      <div class="quota-role">🤖 ${escHtml(m.model || "")} · ${escHtml(m.date || "")}</div>
+    `;
+    card.querySelector(".mem-jump").onclick = async () => {
+      await openBook(m.book_id || "carey_sundberg_part_a", m.chapter_id, m.block_id);
+      if (m.block_id) {
+        const bIdx = state.blockIndexById.get(m.block_id);
+        const b = bIdx !== undefined ? state.blocks[bIdx] : null;
+        await setActiveContext({
+          bookId: m.book_id || state.activeBook.id,
+          bookTitle: m.book_title || state.activeBook.title,
+          chapterId: m.chapter_id || state.activeChapterId,
+          chapterTitle: m.chapter_title || state.activeChapterTitle,
+          blockId: m.block_id,
+          bookPage: m.book_page || (b ? b.book_page : ""),
+          section: m.section || (b ? b.section : ""),
+          selectedText: m.selected_text || "",
+          contextText: b ? getSurroundingContext(b.id) : "",
+          imagePath: b && (b.kind === "graphic" || b.kind === "table") ? b.img : "",
+        });
+      }
+    };
+    card.querySelector(".mem-del").onclick = () => deleteMemory(m.id);
+    els.memoryList.appendChild(card);
+  }
+}
+
+async function loadMemorySnapshot() {
+  try {
+    const res = await fetch("/api/memory");
+    state.memorySnap = await res.json();
+    renderMemoryTab();
+  } catch (_) {}
+}
+
+async function deleteMemory(id) {
+  const res = await fetch(`/api/memory?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+  const data = await res.json();
+  if (data.ok) { state.memorySnap = data; renderMemoryTab(); }
+}
+
+async function removeExplainedTopic(topic) {
+  if (!topic) return;
+  const res = await fetch(`/api/memory?topic=${encodeURIComponent(topic)}`, { method: "DELETE" });
+  const data = await res.json();
+  if (data.ok) { state.memorySnap = data; renderMemoryTab(); }
+}
+
+/* =========================================================
+   GLOBAL MULTI-BOOK SEARCH + TEXT SELECTIONS + MODALS
+   ========================================================= */
+async function runGlobalSearch(query) {
+  const q = query.trim();
+  if (!q) {
+    els.searchCount.textContent = "";
+    els.searchDropdown.classList.add("hidden");
+    return;
+  }
+  const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${state.searchMode}`);
+  const data = await res.json();
+  const hits = data.results || [];
+  const memHits = data.memory_hits || [];
+  els.searchCount.textContent = `${hits.length + memHits.length} hits`;
+
+  if (!hits.length && !memHits.length) {
+    els.searchDropdown.innerHTML = `<div class="search-hit-item">نتیجه‌ای در کتابخانه یافت نشد.</div>`;
+    els.searchDropdown.classList.remove("hidden");
+    return;
+  }
+
+  els.searchDropdown.innerHTML = "";
+  const safeQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(${safeQ})`, "ig");
+
+  for (const m of memHits) {
+    const item = document.createElement("div");
+    item.className = "search-hit-item";
+    item.innerHTML = `
+      <div class="search-hit-meta">🧠 حافظه (${Math.round((m.relevance || 0) * 100)}%) · ${escHtml(m.book_title)} · ص ${escHtml(m.book_page)}</div>
+      <div class="search-hit-snip">${escHtml(m.question)} — ${escHtml((m.answer || "").slice(0, 120))}...</div>
+    `;
+    item.onclick = () => {
+      els.searchDropdown.classList.add("hidden");
+      openBook(m.book_id || "carey_sundberg_part_a", m.chapter_id, m.block_id);
+    };
+    els.searchDropdown.appendChild(item);
+  }
+
+  for (const h of hits) {
+    const item = document.createElement("div");
+    item.className = "search-hit-item";
+    const highlighted = escHtml(h.snippet).replace(re, "<mark>$1</mark>");
+    item.innerHTML = `
+      <div class="search-hit-meta">📖 ${escHtml(h.book_title)} · Ch. ${escHtml(h.chapter_num)} · ص ${escHtml(h.book_page)}</div>
+      <div class="search-hit-snip">${highlighted}</div>
+    `;
+    item.onclick = () => {
+      els.searchDropdown.classList.add("hidden");
+      openBook(h.book_id, h.chapter_id, h.block_id);
+    };
+    els.searchDropdown.appendChild(item);
+  }
+  els.searchDropdown.classList.remove("hidden");
+}
+
+function handleTextSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !state.activeBook) { els.selectionPopover.classList.add("hidden"); return; }
+  const text = sel.toString().trim();
+  if (text.length < 2) { els.selectionPopover.classList.add("hidden"); return; }
+  const range = sel.getRangeAt(0);
+  const anchorNode = range.commonAncestorContainer;
+  const hostEl = anchorNode.nodeType === 1 ? anchorNode : anchorNode.parentElement;
+  const blockEl = hostEl?.closest("[data-block-id]");
+  if (!blockEl || !els.bookContent.contains(blockEl)) { els.selectionPopover.classList.add("hidden"); return; }
+
+  const blockId = blockEl.dataset.blockId;
+  const b = state.blocks[state.blockIndexById.get(blockId)];
+  state.pendingSelection = {
+    bookId: state.activeBook.id,
+    bookTitle: state.activeBook.title,
+    chapterId: state.activeChapterId,
+    chapterTitle: state.activeChapterTitle,
+    blockId,
+    bookPage: b.book_page,
+    section: b.section,
+    selectedText: text,
+    contextText: getSurroundingContext(blockId),
+    imagePath: "",
+  };
+
+  const rect = range.getBoundingClientRect();
+  const pop = els.selectionPopover;
+  pop.classList.remove("hidden");
+  const popW = pop.offsetWidth || 380;
+  pop.style.left = `${Math.min(window.innerWidth - popW - 14, Math.max(12, rect.left + rect.width / 2 - popW / 2))}px`;
+  pop.style.top = `${Math.max(66, rect.top - 48)}px`;
+}
+
+function handleChatSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed) { els.replyPopover.classList.add("hidden"); return; }
+  const text = sel.toString().trim();
+  if (text.length < 2) { els.replyPopover.classList.add("hidden"); return; }
+  const range = sel.getRangeAt(0);
+  const anchorNode = range.commonAncestorContainer;
+  const hostEl = anchorNode.nodeType === 1 ? anchorNode : anchorNode.parentElement;
+  const startHost = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+  const ansBody = hostEl?.closest(".ai-ans-body") || startHost?.closest(".ai-ans-body");
+  if (!ansBody || !els.chatMessages.contains(ansBody)) { els.replyPopover.classList.add("hidden"); return; }
+
+  state.pendingReplyText = text.slice(0, 750);
+  const rect = range.getBoundingClientRect();
+  const pop = els.replyPopover;
+  pop.classList.remove("hidden");
+  const popW = pop.offsetWidth || 170;
+  pop.style.left = `${Math.min(window.innerWidth - popW - 12, Math.max(12, rect.left + rect.width / 2 - popW / 2))}px`;
+  pop.style.top = `${Math.max(66, rect.top - 42)}px`;
+}
+
+function openAgyModal(bookId) {
+  const b = state.books.find((x) => x.id === bookId) || state.activeBook;
+  if (!b) return;
+  state.agyTargetBookId = b.id;
+  els.agyBookLabel.textContent = `کتاب انتخاب‌شده: ${b.title}`;
+  els.agyCustomNote.value = "";
+  els.agyMsg.textContent = "";
+  els.agyPromptBox.classList.add("hidden");
+  els.copyAgyPromptBtn.classList.add("hidden");
+  els.agyModal.classList.remove("hidden");
+}
+
+function pollIngestJob(jobId, postMeta = null) {
+  els.ingestBanner.classList.remove("hidden");
+  const timer = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/books/ingest-status?job_id=${encodeURIComponent(jobId)}`);
+      const j = await res.json();
+      els.ingestMsg.textContent = j.message || "در حال پردازش...";
+      els.ingestPct.textContent = `${j.progress || 0}%`;
+      els.ingestBar.style.width = `${j.progress || 0}%`;
+      if (j.status === "done" || j.status === "error") {
+        clearInterval(timer);
+        if (j.status === "done" && j.book?.id) {
+          state.selectedBookId = j.book.id;
+          if (postMeta && (postMeta.year || postMeta.publisher || postMeta.category)) {
+            await fetch("/api/books/update", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: j.book.id, ...postMeta }),
+            });
+          }
+        }
+        await loadLibrary();
+        setTimeout(() => els.ingestBanner.classList.add("hidden"), 3500);
+      }
+    } catch (_) {
+      clearInterval(timer);
+    }
+  }, 600);
+}
+
+async function refreshStatus() {
+  const res = await fetch("/api/status");
+  const data = await res.json();
+  els.keyDot.className = `dot ${data.has_key ? "dot-ok" : "dot-warn"}`;
+  els.currentKeyInfo.textContent = data.has_key ? `کلید ذخیره شده: ${data.masked_key}` : "هنوز کلیدی ثبت نشده است.";
+  if (typeof data.memory_count === "number") els.memoryCount.textContent = data.memory_count;
+
+  if (Array.isArray(data.models) && data.models.length) {
+    els.modelSelect.innerHTML = "";
+    els.defaultModelInput.innerHTML = "";
+    for (const m of data.models) {
+      const o1 = document.createElement("option");
+      o1.value = m.id;
+      o1.textContent = m.label.split("(")[0].trim();
+      els.modelSelect.appendChild(o1);
+      const o2 = document.createElement("option");
+      o2.value = m.id;
+      o2.textContent = m.label;
+      els.defaultModelInput.appendChild(o2);
+    }
+  }
+  if (data.default_model) {
+    state.model = data.default_model;
+    els.modelSelect.value = data.default_model;
+    els.defaultModelInput.value = data.default_model;
+  }
+}
+
+async function init() {
+  try {
+    const liveSrc = new EventSource("/api/live-session");
+    window.addEventListener("beforeunload", () => liveSrc.close());
+  } catch (_) {}
+  await refreshStatus();
+  await loadLibrary();
+  await loadMemorySnapshot();
+
+  // Library sidebar filter events
+  document.querySelectorAll(".lib-filter-btn[data-filter]").forEach((btn) => {
+    btn.onclick = () => {
+      state.activeFilter = btn.dataset.filter;
+      renderLibrarySidebar();
+      renderBooksGrid();
+    };
+  });
+
+  els.newColBtn.onclick = async () => {
+    const name = prompt("نام کالکشن جدید را وارد کنید:");
+    if (!name || !name.trim()) return;
+    await fetch("/api/collections", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim(), icon: "📁" }),
+    });
+    await loadLibrary();
+  };
+
+  // Inspector actions
+  els.inspStarBtn.onclick = async () => {
+    const b = state.books.find((x) => x.id === state.selectedBookId);
+    if (!b) return;
+    await fetch("/api/books/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: b.id, starred: Number(b.starred) ? 0 : 1 }),
+    });
+    await loadLibrary();
+  };
+  els.inspOpenBtn.onclick = () => {
+    const b = state.books.find((x) => x.id === state.selectedBookId);
+    if (!b) return;
+    if (b.status === "reference_only") openImportModal(b);
+    else openBook(b.id, b.progress_chapter_id, b.progress_block_id);
+  };
+  els.inspAgyBtn.onclick = () => openAgyModal(state.selectedBookId);
+  els.agyTopBtn.onclick = () => openAgyModal(state.activeBook ? state.activeBook.id : state.selectedBookId);
+
+  const runInspectorIsbnLookup = async () => {
+    els.inspLookupIsbnBtn.disabled = true;
+    els.inspIsbnMsg.textContent = "⏳ در حال جستجوی ISBN در Open Library و Google Books...";
+    try {
+      const { ok, data, error } = await lookupIsbnMetadata(els.inspIsbn.value);
+      if (!ok) {
+        els.inspIsbnMsg.textContent = `❌ ${error}`;
+        return;
+      }
+      els.inspIsbn.value = data.isbn || els.inspIsbn.value.trim();
+      if (data.title) els.inspTitle.value = data.title;
+      if (data.authors) els.inspAuthors.value = data.authors;
+      if (data.year) els.inspYear.value = data.year;
+      if (data.publisher) els.inspPublisher.value = data.publisher;
+      if (data.category) els.inspCategory.value = data.category;
+      if (Array.isArray(data.tags) && data.tags.length) {
+        els.inspTags.value = mergeTagsCsv(els.inspTags.value, data.tags);
+      }
+      if (data.bibtex) els.inspBibtex.textContent = data.bibtex;
+      const srcTxt = (data.sources || []).join(" و ") || "بانک کتاب";
+      els.inspIsbnMsg.textContent = `✓ از ${srcTxt} دریافت شد — برای ثبت دکمه «ذخیره تغییرات» را بزنید.`;
+    } catch (err) {
+      els.inspIsbnMsg.textContent = "❌ خطا در ارتباط با سرویس استعلام ISBN";
+    } finally {
+      els.inspLookupIsbnBtn.disabled = false;
+    }
+  };
+  els.inspLookupIsbnBtn.onclick = runInspectorIsbnLookup;
+  els.inspIsbn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runInspectorIsbnLookup(); }
+  });
+
+  els.inspSaveBtn.onclick = async () => {
+    const cols = Array.from(els.inspColChecks.querySelectorAll("input:checked")).map((x) => x.value);
+    const res = await fetch("/api/books/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: state.selectedBookId,
+        isbn: els.inspIsbn.value.trim(),
+        title: els.inspTitle.value.trim(),
+        authors: els.inspAuthors.value.trim(),
+        year: els.inspYear.value.trim(),
+        category: els.inspCategory.value.trim(),
+        publisher: els.inspPublisher.value.trim(),
+        tags: els.inspTags.value.split(",").map((t) => t.trim()).filter(Boolean),
+        collections: cols,
+      }),
+    });
+    if ((await res.json()).ok) {
+      els.inspSavedMsg.textContent = "ذخیره شد!";
+      els.inspIsbnMsg.textContent = "";
+      await loadLibrary();
+    }
+  };
+
+  els.copyBibtexBtn.onclick = () => {
+    navigator.clipboard.writeText(els.inspBibtex.textContent);
+    els.copyBibtexBtn.textContent = "✓ کپی شد";
+    setTimeout(() => { els.copyBibtexBtn.textContent = "📋 کپی"; }, 1200);
+  };
+  els.exportMdBtn.onclick = () => window.open(`/api/export?book_id=${encodeURIComponent(state.selectedBookId)}&fmt=markdown`, "_blank");
+  els.exportAnkiBtn.onclick = () => window.open(`/api/export?book_id=${encodeURIComponent(state.selectedBookId)}&fmt=anki`, "_blank");
+  els.exportBibBtn.onclick = () => window.open(`/api/export?book_id=${encodeURIComponent(state.selectedBookId)}&fmt=bibtex`, "_blank");
+  els.readerExportMdBtn.onclick = () => state.activeBook && window.open(`/api/export?book_id=${encodeURIComponent(state.activeBook.id)}&fmt=markdown`, "_blank");
+  els.readerExportAnkiBtn.onclick = () => state.activeBook && window.open(`/api/export?book_id=${encodeURIComponent(state.activeBook.id)}&fmt=anki`, "_blank");
+
+  els.inspDeleteBtn.onclick = async () => {
+    const b = state.books.find((x) => x.id === state.selectedBookId);
+    if (!b) return;
+    if (confirm(`آیا کتاب «${b.title}» و فایل‌های استخراج‌شده آن از کتابخانه حذف شوند؟ (حافظه و یادگیری کلی شما حفظ می‌شود)`)) {
+      await fetch(`/api/books?id=${encodeURIComponent(b.id)}`, { method: "DELETE" });
+      state.selectedBookId = "";
+      await loadLibrary();
+    }
+  };
+
+  // Topbar Navigation & Controls
+  els.backToLibBtn.onclick = showLibraryView;
+  els.toggleTocBtn.onclick = () => els.tocSidebar.classList.toggle("collapsed");
+  els.chapterSelect.onchange = () => loadChapter(els.chapterSelect.value, true);
+  els.prevChBtn.onclick = () => {
+    const i = state.chaptersMeta.findIndex((c) => c.id === state.activeChapterId);
+    if (i > 0) loadChapter(state.chaptersMeta[i - 1].id, true);
+  };
+  els.nextChBtn.onclick = () => {
+    const i = state.chaptersMeta.findIndex((c) => c.id === state.activeChapterId);
+    if (i < state.chaptersMeta.length - 1) loadChapter(state.chaptersMeta[i + 1].id, true);
+  };
+  els.langToggleBtn.onclick = () => {
+    state.lang = state.lang === "fa" ? "en" : "fa";
+    els.langLabel.textContent = state.lang === "fa" ? "فارسی" : "English";
+  };
+  els.modelSelect.onchange = () => { state.model = els.modelSelect.value; };
+
+  // Global Search + FTS/Semantic Switch
+  els.searchModeBtn.onclick = () => {
+    state.searchMode = state.searchMode === "fts" ? "semantic" : "fts";
+    els.searchModeBtn.textContent = state.searchMode === "fts" ? "FTS" : "🧠 معنایی";
+    if (els.searchInput.value.trim()) runGlobalSearch(els.searchInput.value);
+  };
+  els.searchInput.addEventListener("input", () => {
+    clearTimeout(state.searchTimer);
+    state.searchTimer = setTimeout(() => runGlobalSearch(els.searchInput.value), 220);
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      els.searchInput.focus();
+      els.searchInput.select();
+    }
+  });
+
+  // Reader Tabs & Selections
+  els.tabAiBtn.onclick = () => switchTab("ai");
+  els.tabNotesBtn.onclick = () => switchTab("notes");
+  els.tabMemoryBtn.onclick = () => switchTab("memory");
+  els.clearMemoryBtn.onclick = () => confirm("کل حافظه گفتگوها پاک شود؟") && deleteMemory("__all__");
+
+  els.bookContent.addEventListener("mouseup", () => setTimeout(handleTextSelection, 10));
+  els.chatMessages.addEventListener("mouseup", () => setTimeout(handleChatSelection, 10));
+  document.addEventListener("mousedown", (e) => {
+    if (!els.selectionPopover.contains(e.target) && !els.bookContent.contains(e.target)) els.selectionPopover.classList.add("hidden");
+    if (!els.replyPopover.contains(e.target) && !els.chatMessages.contains(e.target)) els.replyPopover.classList.add("hidden");
+    if (!els.searchDropdown.contains(e.target) && e.target !== els.searchInput) els.searchDropdown.classList.add("hidden");
+  });
+
+  els.selectionPopover.querySelectorAll(".pop-btn[data-mode]").forEach((btn) => {
+    btn.onclick = () => {
+      const mode = btn.dataset.mode;
+      els.selectionPopover.classList.add("hidden");
+      if (!state.pendingSelection) return;
+      setActiveContext(state.pendingSelection);
+      if (mode === "custom") els.questionInput.focus();
+      else if (mode === "voice") openLiveVoiceModal({ autoStart: true, explainSelection: true });
+      else askGemini({ mode });
+    };
+  });
+  els.selectionPopover.querySelectorAll(".hl-dot[data-hl]").forEach((dot) => {
+    dot.addEventListener("mousedown", (e) => e.preventDefault());
+    dot.onclick = () => {
+      els.selectionPopover.classList.add("hidden");
+      saveHighlight(dot.dataset.hl);
+    };
+  });
+
+  els.replyQuoteBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  els.replyQuoteBtn.onclick = () => {
+    const picked = state.pendingReplyText;
+    els.replyPopover.classList.add("hidden");
+    if (picked) { setReplyQuote(picked); window.getSelection()?.removeAllRanges(); }
+  };
+  els.clearReplyBtn.onclick = clearReplyQuote;
+
+  els.askForm.onsubmit = (e) => {
+    e.preventDefault();
+    const q = els.questionInput.value.trim();
+    if (!q) return;
+    if (!state.activeSelection && !state.replyQuote) {
+      alert("ابتدا عبارتی از متن کتاب را انتخاب کنید یا روی بخشی از جواب هوش مصنوعی ریپلای بزنید.");
+      return;
+    }
+    els.questionInput.value = "";
+    askGemini({ mode: "custom", customQuestion: q });
+  };
+  els.questionInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); els.askForm.requestSubmit(); }
+  });
+
+  // Modals: Import PDF / ISBN Lookup (Native browser picker + drag-drop + local path)
+  els.importBookBtn.onclick = () => openImportModal(null);
+  els.closeImportModalBtn.onclick = () => {
+    state.attachBookId = "";
+    els.importModal.classList.add("hidden");
+  };
+
+  const runImportIsbnLookup = async () => {
+    els.lookupImportIsbnBtn.disabled = true;
+    els.importIsbnBadge.classList.remove("hidden");
+    els.importIsbnBadge.textContent = "⏳ در حال دریافت مشخصات کتاب از Open Library و Google Books...";
+    try {
+      const { ok, data, error } = await lookupIsbnMetadata(els.importIsbn.value);
+      if (!ok) {
+        els.importIsbnBadge.textContent = `❌ ${error}`;
+        return;
+      }
+      els.importIsbn.value = data.isbn || els.importIsbn.value.trim();
+      if (data.title) els.importTitle.value = data.title;
+      if (data.authors) els.importAuthors.value = data.authors;
+      if (data.publisher) els.importPublisher.value = data.publisher;
+      if (data.year) els.importYear.value = data.year;
+      if (data.category) els.importCategory.value = data.category;
+      if (Array.isArray(data.tags) && data.tags.length) {
+        els.importTags.value = mergeTagsCsv(els.importTags.value, data.tags);
+      }
+      const srcTxt = (data.sources || []).join(" و ") || "بانک کتاب";
+      const pgInfo = data.total_pages ? ` · ${data.total_pages} صفحه` : "";
+      els.importIsbnBadge.textContent = `✓ مشخصات از ${srcTxt} دریافت شد (${data.year || "—"}${pgInfo})`;
+    } catch (_) {
+      els.importIsbnBadge.textContent = "❌ خطا در ارتباط با سرویس استعلام ISBN";
+    } finally {
+      els.lookupImportIsbnBtn.disabled = false;
+    }
+  };
+  els.lookupImportIsbnBtn.onclick = runImportIsbnLookup;
+  els.importIsbn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runImportIsbnLookup(); }
+  });
+
+  els.browsePdfBtn.onclick = async () => {
+    if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.pick_pdf_file === "function") {
+      try {
+        const chosen = await window.pywebview.api.pick_pdf_file();
+        if (chosen) {
+          setPickedPdf(null);
+          els.importPdfPath.value = chosen;
+          const fname = chosen.split(/[\\/]/).pop() || chosen;
+          els.importFileBadge.textContent = `📄 فایل انتخاب‌شده: ${fname}`;
+          els.importFileBadge.classList.remove("hidden");
+          if (!els.importTitle.value.trim()) {
+            els.importTitle.value = fname.replace(/\.pdf$/i, "").replace(/[_]+/g, " ");
+          }
+        }
+        return;
+      } catch (_) {}
+    }
+    els.importPdfFile.click();
+  };
+  els.importPdfFile.onchange = () => {
+    if (els.importPdfFile.files && els.importPdfFile.files[0]) {
+      setPickedPdf(els.importPdfFile.files[0]);
+    }
+  };
+  els.importPdfPath.addEventListener("input", () => {
+    if (state.pickedFileObj && els.importPdfPath.value !== state.pickedFileObj.name) {
+      setPickedPdf(null);
+    }
+  });
+  const importCard = els.importModal.querySelector(".modal-card");
+  importCard.addEventListener("dragover", (e) => { e.preventDefault(); importCard.style.outline = "2px dashed var(--accent)"; });
+  importCard.addEventListener("dragleave", () => { importCard.style.outline = ""; });
+  importCard.addEventListener("drop", (e) => {
+    e.preventDefault();
+    importCard.style.outline = "";
+    const f = e.dataTransfer?.files?.[0];
+    if (f && f.name.toLowerCase().endsWith(".pdf")) setPickedPdf(f);
+  });
+
+  els.startImportBtn.onclick = async () => {
+    let pdfPath = els.importPdfPath.value.trim();
+    const isbnVal = els.importIsbn.value.trim();
+    const titleVal = els.importTitle.value.trim();
+    if (state.attachBookId && !state.pickedFileObj && !pdfPath) {
+      els.importMsg.textContent = "لطفاً فایل PDF را برای اتصال به این مرجع انتخاب کنید.";
+      return;
+    }
+    if (!state.pickedFileObj && !pdfPath && !isbnVal && !titleVal) {
+      els.importMsg.textContent = "فایل PDF انتخاب کنید یا کد ISBN / عنوان کتاب را وارد کنید.";
+      return;
+    }
+    els.startImportBtn.disabled = true;
+    els.importMsg.textContent = "";
+    try {
+      if (state.pickedFileObj) {
+        els.importMsg.textContent = "در حال انتقال فایل به کتابخانه...";
+        const upRes = await fetch(`/api/books/upload?filename=${encodeURIComponent(state.pickedFileObj.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/pdf" },
+          body: state.pickedFileObj,
+        });
+        const upData = await upRes.json();
+        if (!upRes.ok || upData.error) {
+          els.importMsg.textContent = upData.error || "خطا در آپلود فایل";
+          return;
+        }
+        pdfPath = upData.pdf_path;
+      }
+
+      const cols = els.importCollection.value ? [els.importCollection.value] : [];
+      const extraMeta = {
+        year: els.importYear.value.trim(),
+        publisher: els.importPublisher.value.trim(),
+        category: els.importCategory.value.trim(),
+      };
+      const res = await fetch("/api/books/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pdf_path: pdfPath,
+          isbn: isbnVal,
+          title: titleVal,
+          authors: els.importAuthors.value.trim(),
+          ...extraMeta,
+          collections: cols,
+          tags: els.importTags.value.split(",").map((x) => x.trim()).filter(Boolean),
+          existing_book_id: state.attachBookId || "",
+        }),
+      });
+      const data = await res.json();
+      if (data.error) { els.importMsg.textContent = data.error; return; }
+      setPickedPdf(null);
+      state.attachBookId = "";
+      els.importModal.classList.add("hidden");
+      if (data.reference_only || !data.job) {
+        if (data.book?.id) {
+          state.selectedBookId = data.book.id;
+          if (extraMeta.year || extraMeta.publisher || extraMeta.category) {
+            await fetch("/api/books/update", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: data.book.id, ...extraMeta }),
+            });
+          }
+        }
+        await loadLibrary();
+      } else {
+        pollIngestJob(data.job.job_id, extraMeta);
+      }
+    } finally {
+      els.startImportBtn.disabled = false;
+    }
+  };
+
+  // Modals: Antigravity Handoff
+  els.closeAgyModalBtn.onclick = () => els.agyModal.classList.add("hidden");
+  els.submitAgyBtn.onclick = async () => {
+    const checks = Array.from(els.agyModal.querySelectorAll(".agy-checks input:checked")).map((x) => x.value);
+    const res = await fetch("/api/books/antigravity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        book_id: state.agyTargetBookId,
+        tasks: checks,
+        custom_note: els.agyCustomNote.value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      els.agyPromptBox.classList.remove("hidden");
+      els.agyPromptOutput.value = data.prompt;
+      els.copyAgyPromptBtn.classList.remove("hidden");
+      els.agyMsg.textContent = "در صف Antigravity ثبت شد!";
+      await loadLibrary();
+    }
+  };
+  els.copyAgyPromptBtn.onclick = () => {
+    navigator.clipboard.writeText(els.agyPromptOutput.value);
+    els.copyAgyPromptBtn.textContent = "✓ کپی شد";
+    setTimeout(() => { els.copyAgyPromptBtn.textContent = "📋 کپی دستور"; }, 1400);
+  };
+
+  // Modals: Global Memory & Settings
+  els.openGlobalMemoryBtn.onclick = async () => {
+    await loadMemorySnapshot();
+    const { pHtml, qHtml } = buildProfileAndQuotaHtml(state.memorySnap);
+    els.globalMemContent.innerHTML = `<div class="mem-section">${pHtml}</div><div class="mem-section"><div class="quota-grid">${qHtml}</div></div>`;
+    els.globalMemModal.classList.remove("hidden");
+  };
+  els.closeGlobalMemBtn.onclick = () => els.globalMemModal.classList.add("hidden");
+
+  els.settingsBtn.onclick = () => { els.settingsMsg.textContent = ""; els.settingsModal.classList.remove("hidden"); };
+  els.closeModalBtn.onclick = () => els.settingsModal.classList.add("hidden");
+  els.saveSettingsBtn.onclick = async () => {
+    const payload = { default_model: els.defaultModelInput.value };
+    if (els.apiKeyInput.value.trim()) payload.api_key = els.apiKeyInput.value.trim();
+    const res = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if ((await res.json()).ok) {
+      els.apiKeyInput.value = "";
+      els.settingsMsg.textContent = "ذخیره شد!";
+      await refreshStatus();
+      setTimeout(() => els.settingsModal.classList.add("hidden"), 700);
+    }
+  };
+
+  bindLightboxEvents();
+  bindLiveVoiceEvents();
+}
+
+const lbState = { zoom: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, moved: false, askFn: null, voiceFn: null };
+
+function applyLightboxTransform() {
+  els.lightboxImg.style.transform = `translate(${lbState.tx}px, ${lbState.ty}px) scale(${lbState.zoom})`;
+  els.lbZoomPct.textContent = `${Math.round(lbState.zoom * 100)}%`;
+}
+
+function setLightboxZoom(nextZoom, resetPan = false) {
+  lbState.zoom = Math.min(5, Math.max(0.5, Math.round(nextZoom * 100) / 100));
+  if (resetPan || lbState.zoom <= 1) {
+    lbState.tx = 0;
+    lbState.ty = 0;
+  }
+  applyLightboxTransform();
+}
+
+function openImageLightbox(src, title, askFn = null, voiceFn = null) {
+  lbState.askFn = askFn;
+  lbState.voiceFn = voiceFn;
+  els.lightboxImg.src = src;
+  els.lightboxTitle.textContent = title || "بزرگنمایی تصویر";
+  els.lbAskAiBtn.classList.toggle("hidden", typeof askFn !== "function");
+  if (els.lbVoiceBtn) els.lbVoiceBtn.classList.toggle("hidden", typeof voiceFn !== "function");
+  setLightboxZoom(1, true);
+  els.imgLightbox.classList.remove("hidden");
+}
+
+function closeImageLightbox() {
+  els.imgLightbox.classList.add("hidden");
+  lbState.dragging = false;
+  els.lightboxStage.classList.remove("dragging");
+}
+
+function bindLightboxEvents() {
+  els.lbCloseBtn.onclick = closeImageLightbox;
+  els.lbZoomInBtn.onclick = () => setLightboxZoom(lbState.zoom + 0.35);
+  els.lbZoomOutBtn.onclick = () => setLightboxZoom(lbState.zoom - 0.35);
+  els.lbFitBtn.onclick = () => setLightboxZoom(1, true);
+  els.lbActualBtn.onclick = () => setLightboxZoom(2, true);
+  els.lbAskAiBtn.onclick = () => {
+    const fn = lbState.askFn;
+    closeImageLightbox();
+    if (fn) fn();
+  };
+  if (els.lbVoiceBtn) {
+    els.lbVoiceBtn.onclick = () => {
+      const fn = lbState.voiceFn;
+      closeImageLightbox();
+      if (fn) fn();
+    };
+  }
+
+  els.lightboxStage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const step = e.deltaY < 0 ? 0.22 : -0.22;
+    setLightboxZoom(lbState.zoom + step);
+  }, { passive: false });
+
+  els.lightboxImg.addEventListener("dblclick", (e) => {
+    e.stopPropagation();
+    setLightboxZoom(lbState.zoom > 1.2 ? 1 : 2.2, true);
+  });
+
+  els.lightboxStage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    lbState.dragging = true;
+    lbState.moved = false;
+    lbState.startX = e.clientX - lbState.tx;
+    lbState.startY = e.clientY - lbState.ty;
+    els.lightboxStage.classList.add("dragging");
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!lbState.dragging) return;
+    const nx = e.clientX - lbState.startX;
+    const ny = e.clientY - lbState.startY;
+    if (Math.hypot(nx - lbState.tx, ny - lbState.ty) > 3) lbState.moved = true;
+    lbState.tx = nx;
+    lbState.ty = ny;
+    applyLightboxTransform();
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (!lbState.dragging) return;
+    const wasMoved = lbState.moved;
+    lbState.dragging = false;
+    els.lightboxStage.classList.remove("dragging");
+    if (!wasMoved && e.target === els.lightboxStage) {
+      closeImageLightbox();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (els.imgLightbox.classList.contains("hidden")) return;
+    if (e.key === "Escape") closeImageLightbox();
+    else if (e.key === "+" || e.key === "=") setLightboxZoom(lbState.zoom + 0.35);
+    else if (e.key === "-") setLightboxZoom(lbState.zoom - 0.35);
+    else if (e.key === "0") setLightboxZoom(1, true);
+  });
+}
+
+/* =========================================================
+   GEMINI 4 LIVE REAL-TIME VOICE CHAT (AUDIO WORKLET + WS)
+   ========================================================= */
+const liveState = {
+  ws: null,
+  connected: false,
+  setupDone: false,
+  muted: false,
+  model: "gemini-4-live",
+  voice: "Aoede",
+  vadMode: "long",
+  pttActive: false,
+  pttDownTs: 0,
+  captureCtx: null,
+  micStream: null,
+  workletNode: null,
+  fallbackProc: null,
+  playCtx: null,
+  nextPlayTime: 0,
+  activeSources: [],
+  userTurnBuf: "",
+  aiTurnBuf: "",
+  interimEl: null,
+  aiBubbleEl: null,
+  userBubbleEl: null,
+  pendingExplainCtx: null,
+  pendingImageCtx: null,
+};
+
+function _bytesToBase64(uint8) {
+  let bin = "";
+  const step = 0x4000;
+  for (let i = 0; i < uint8.length; i += step) {
+    bin += String.fromCharCode.apply(null, uint8.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+function _base64ToInt16(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return new Int16Array(bytes.buffer);
+}
+
+function _getLiveBookContext() {
+  const sel = state.activeSelection || state.pendingSelection;
+  if (state.view === "reader" && state.activeBook) {
+    let ctxTxt = sel?.contextText || "";
+    if (!ctxTxt && state.blocks.length) {
+      ctxTxt = state.blocks.slice(0, 12).map((b) => b.text).filter(Boolean).join("\n").slice(0, 2200);
+    }
+    return {
+      book_id: state.activeBook.id,
+      book_title: state.activeBook.title,
+      chapter_id: state.activeChapterId || "",
+      chapter_title: state.activeChapterTitle || "",
+      book_page: sel?.bookPage || (state.blocks[0]?.book_page ?? ""),
+      section: sel?.section || "",
+      selected_text: sel?.selectedText || "",
+      context_text: ctxTxt,
+      image_path: sel?.imagePath || "",
+    };
+  }
+  const sb = state.books.find((x) => x.id === state.selectedBookId);
+  return {
+    book_id: sb ? sb.id : "",
+    book_title: sb ? sb.title : "",
+    chapter_id: "",
+    chapter_title: "",
+    book_page: "",
+    section: "",
+    selected_text: "",
+    context_text: "",
+    image_path: "",
+  };
+}
+
+function _updateLiveUiState(statusLabel, orbMode = "") {
+  const isPtt = liveState.vadMode === "ptt";
+  els.liveStatusText.textContent = statusLabel;
+  els.liveOrbMini.className = `live-orb-mini ${orbMode}`.trim();
+  els.liveVoiceTopBtn.classList.toggle("active", liveState.connected);
+  els.liveConnectBtn.classList.toggle("stop", liveState.connected);
+  els.liveConnectBtn.textContent = liveState.connected ? "⏹️ پایان مکالمه" : "🎙️ شروع ندای کتاب";
+  els.livePttBtn.classList.toggle("hidden", !liveState.connected || !isPtt);
+  els.livePttBtn.classList.toggle("talking", liveState.pttActive);
+  els.livePttBtn.textContent = liveState.pttActive
+    ? "🔴 در حال صحبت... (رها/کلیک برای پاسخ)"
+    : "🎙️ کلیک یا نگه داشتن برای صحبت (Space)";
+  els.liveMuteBtn.classList.toggle("hidden", !liveState.connected || isPtt);
+  els.liveSendCtxBtn.classList.toggle("hidden", !liveState.connected || state.view !== "reader");
+  els.liveTextForm.classList.toggle("hidden", !liveState.connected);
+  els.liveModelSelect.disabled = liveState.connected;
+  els.liveVoiceSelect.disabled = liveState.connected;
+  if (els.liveVadSelect) els.liveVadSelect.disabled = liveState.connected;
+  if (orbMode === "speaking") {
+    els.liveWave.className = "live-wave speaking";
+  } else if (liveState.connected && !liveState.muted) {
+    els.liveWave.className = "live-wave listening";
+  } else {
+    els.liveWave.className = "live-wave";
+    _setWaveLevel(0);
+  }
+}
+
+function _setWaveLevel(level) {
+  const spans = els.liveWave.querySelectorAll("span");
+  const weights = [0.45, 0.75, 1.0, 0.85, 1.0, 0.7, 0.5];
+  spans.forEach((sp, i) => {
+    const h = level <= 0.01 ? 6 : Math.min(25, Math.round(6 + level * 28 * weights[i % weights.length]));
+    sp.style.height = `${h}px`;
+  });
+}
+
+function _appendLiveItem(cls, text) {
+  const empty = els.liveTranscript.querySelector(".live-empty-note");
+  if (empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = `live-msg ${cls}`;
+  div.textContent = text;
+  els.liveTranscript.appendChild(div);
+  els.liveTranscript.scrollTop = els.liveTranscript.scrollHeight;
+  return div;
+}
+
+function _stopLiveAudioPlayback() {
+  for (const s of liveState.activeSources) {
+    try { s.stop(); } catch (_) {}
+  }
+  liveState.activeSources = [];
+  liveState.nextPlayTime = 0;
+}
+
+function _enqueuePcm24k(b64Data) {
+  if (!liveState.playCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    liveState.playCtx = new AudioCtx({ sampleRate: 24000 });
+  }
+  if (liveState.playCtx.state === "suspended") {
+    liveState.playCtx.resume().catch(() => {});
+  }
+  const int16 = _base64ToInt16(b64Data);
+  const float32 = new Float32Array(int16.length);
+  let sumSq = 0;
+  for (let i = 0; i < int16.length; i++) {
+    const v = int16[i] / 32768.0;
+    float32[i] = v;
+    sumSq += v * v;
+  }
+  _setWaveLevel(Math.min(1, Math.sqrt(sumSq / Math.max(1, float32.length)) * 3.2));
+
+  const buf = liveState.playCtx.createBuffer(1, float32.length, 24000);
+  buf.getChannelData(0).set(float32);
+  const src = liveState.playCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(liveState.playCtx.destination);
+  const now = liveState.playCtx.currentTime;
+  const startAt = Math.max(now + 0.01, liveState.nextPlayTime);
+  src.start(startAt);
+  liveState.nextPlayTime = startAt + buf.duration;
+  liveState.activeSources.push(src);
+  src.onended = () => {
+    liveState.activeSources = liveState.activeSources.filter((x) => x !== src);
+    if (!liveState.activeSources.length && liveState.connected) {
+      _updateLiveUiState(liveState.muted ? "میکروفن بی‌صداست" : "در حال گوش دادن...", liveState.muted ? "" : "connected");
+    }
+  };
+}
+
+async function _sendImageToLiveIfPresent(ctx) {
+  const imgUrl = ctx?.image_src || (ctx?.book_id && ctx?.image_path ? `/books/${encodeURIComponent(ctx.book_id)}/${ctx.image_path}` : "");
+  if (!imgUrl || !liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return false;
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise((res, rej) => {
+      img.onload = res;
+      img.onerror = rej;
+      img.src = imgUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const c2 = canvas.getContext("2d");
+    c2.fillStyle = "#ffffff";
+    c2.fillRect(0, 0, canvas.width, canvas.height);
+    c2.drawImage(img, 0, 0);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    const b64 = dataUrl.split(",")[1];
+    liveState.ws.send(JSON.stringify({
+      realtimeInput: { video: { data: b64, mimeType: "image/jpeg" } },
+    }));
+
+    const empty = els.liveTranscript.querySelector(".live-empty-note");
+    if (empty) empty.remove();
+    const card = document.createElement("div");
+    card.className = "live-msg-img-card";
+    const lbl = document.createElement("div");
+    lbl.className = "live-msg-img-label";
+    lbl.textContent = `🖼️ ${ctx.kind_label || "تصویر"} · صفحه ${ctx.book_page || "?"} به ندای کتاب ارسال شد`;
+    const thumb = document.createElement("img");
+    thumb.src = imgUrl;
+    thumb.alt = lbl.textContent;
+    thumb.title = "بزرگنمایی تصویر";
+    thumb.onclick = () => openImageLightbox(imgUrl, `${ctx.kind_label || "تصویر"} · صفحه ${ctx.book_page || ""}`);
+    card.appendChild(lbl);
+    card.appendChild(thumb);
+    els.liveTranscript.appendChild(card);
+    els.liveTranscript.scrollTop = els.liveTranscript.scrollHeight;
+
+    if (ctx.announce) {
+      const surrounding = (ctx.context_text || "").trim().slice(0, 1200);
+      const pgStr = ctx.book_page ? `صفحه ${ctx.book_page}` : "";
+      const prompt = state.lang === "en"
+        ? `I just shared an image/diagram (${ctx.book_title || ""}, ${pgStr}) into our live chat to discuss and ask questions about it.${surrounding ? `\nContext:\n${surrounding}` : ""}\nReply in one short sentence confirming you see it clearly and ask what I want to know about it.`
+        : `من الان این ${ctx.kind_label || "تصویر"} (${ctx.book_title || ""} · ${pgStr}) را فرستادم داخل ندای کتاب تا در موردش بحث کنم و سؤال بپرسم.${surrounding ? `\nبافت اطراف تصویر:\n${surrounding}` : ""}\nخیلی کوتاه در یک جمله بگو تصویر را واضح می‌بینی و منتظر سؤال من هستی (سر خود توضیح مفصل نده تا خودم بپرسم).`;
+      liveState.userTurnBuf = `ارسال ${ctx.kind_label || "تصویر"} صفحه ${ctx.book_page || ""}`;
+      liveState.ws.send(JSON.stringify({
+        clientContent: {
+          turns: [{ role: "user", parts: [{ text: prompt }] }],
+          turnComplete: true,
+        },
+      }));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function _handleLiveToolCalls(functionCalls, ctx) {
+  if (!liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return;
+  const responses = [];
+  for (const fc of functionCalls) {
+    const args = fc.args || {};
+    if (fc.name === "list_books_and_chapters") {
+      const bid = String(args.book_id || "").trim();
+      _appendLiveItem("tool", `📚 بررسی فهرست کتاب‌ها${bid ? ` (${bid})` : ""}`);
+      try {
+        const lr = await fetch(`/api/live-books?book_id=${encodeURIComponent(bid)}`);
+        const ld = await lr.json();
+        responses.push({ id: fc.id, name: fc.name, response: ld });
+      } catch (err) {
+        responses.push({ id: fc.id, name: fc.name, response: { error: String(err) } });
+      }
+    } else if (fc.name === "read_book_section") {
+      const bid = String(args.book_id || "").trim();
+      const sec = String(args.section_or_chapter || "").trim();
+      const pg = String(args.page || "").trim();
+      const off = Number(args.offset || 0) || 0;
+      _appendLiveItem("tool", `📖 خواندن مستقیم کتاب: ${sec || (pg ? `صفحه ${pg}` : (bid || "فصل"))}`);
+      try {
+        const params = new URLSearchParams({
+          book_id: bid,
+          active_book_id: ctx.book_id || "",
+          section: sec,
+          page: pg,
+          offset: String(off),
+        });
+        const rr = await fetch(`/api/live-read?${params.toString()}`);
+        const rd = await rr.json();
+        if (rd.found) {
+          _appendLiveItem("tool", `✅ متن «${rd.book_title}» (${rd.matched_section} · ص ${rd.page_range || "?"}) بارگذاری شد`);
+        }
+        responses.push({ id: fc.id, name: fc.name, response: rd });
+      } catch (err) {
+        responses.push({ id: fc.id, name: fc.name, response: { found: false, error: String(err) } });
+      }
+    } else if (fc.name === "search_library") {
+      const q = String(args.query || "").trim();
+      _appendLiveItem("tool", `🔍 جستجو در کتابخانه: ${q}`);
+      try {
+        const sr = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=fts`);
+        const sd = await sr.json();
+        const hits = (sd.results || []).slice(0, 6).map((r) => ({
+          book_id: r.book_id,
+          book: r.book_title,
+          chapter: r.chapter_title,
+          page: r.book_page,
+          section: r.section,
+          excerpt: r.snippet,
+        }));
+        if (!hits.length) {
+          const params = new URLSearchParams({
+            book_id: "",
+            active_book_id: ctx.book_id || "",
+            section: q,
+          });
+          const rr = await fetch(`/api/live-read?${params.toString()}`);
+          const rd = await rr.json();
+          if (rd.found) {
+            responses.push({ id: fc.id, name: fc.name, response: { direct_section_match: rd } });
+            continue;
+          }
+        }
+        responses.push({ id: fc.id, name: fc.name, response: { results: hits } });
+      } catch (err) {
+        responses.push({ id: fc.id, name: fc.name, response: { error: String(err) } });
+      }
+    } else if (fc.name === "save_study_note") {
+      const txt = String(args.note_text || "").trim();
+      if (ctx.book_id && txt) {
+        try {
+          await fetch("/api/notes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              book_id: ctx.book_id,
+              chapter_id: ctx.chapter_id || "ch01",
+              book_page: String(ctx.book_page || ""),
+              title: "یادداشت از گفتگوی صوتی",
+              content: txt,
+            }),
+          });
+          _appendLiveItem("tool", `📝 یادداشت ذخیره شد: ${txt.slice(0, 50)}...`);
+          if (state.view === "reader") loadHighlightsAndNotes();
+          responses.push({ id: fc.id, name: fc.name, response: { saved: true } });
+        } catch (err) {
+          responses.push({ id: fc.id, name: fc.name, response: { saved: false, error: String(err) } });
+        }
+      } else {
+        responses.push({ id: fc.id, name: fc.name, response: { saved: false, reason: "No active book open" } });
+      }
+    }
+  }
+  if (responses.length && liveState.ws && liveState.ws.readyState === WebSocket.OPEN) {
+    liveState.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+  }
+}
+
+async function _startMicCapture() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("دسترسی به میکروفن در این محیط پشتیبانی نمی‌شود.");
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+  });
+  liveState.micStream = stream;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  liveState.captureCtx = ctx;
+  if (ctx.state === "suspended") await ctx.resume();
+
+  const src = ctx.createMediaStreamSource(stream);
+  const sendPcmBuffer = (buf, rms) => {
+    if (!liveState.connected || !liveState.setupDone || liveState.muted) return;
+    if (!liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return;
+    if (!liveState.activeSources.length) {
+      _setWaveLevel(Math.min(1, rms * 5.0));
+    }
+    const b64 = _bytesToBase64(new Uint8Array(buf));
+    liveState.ws.send(JSON.stringify({
+      realtimeInput: { audio: { data: b64, mimeType: "audio/pcm;rate=16000" } },
+    }));
+  };
+
+  if (ctx.audioWorklet) {
+    await ctx.audioWorklet.addModule("/pcm-processor.js");
+    const node = new AudioWorkletNode(ctx, "live-pcm-capture", {
+      processorOptions: { targetRate: 16000, chunkSamples: 1600 },
+    });
+    node.port.onmessage = (ev) => sendPcmBuffer(ev.data.buffer, ev.data.rms);
+    src.connect(node);
+    // Keep graph alive cleanly at zero volume
+    const silentGain = ctx.createGain();
+    silentGain.gain.value = 0;
+    node.connect(silentGain);
+    silentGain.connect(ctx.destination);
+    liveState.workletNode = node;
+  } else {
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const ratio = ctx.sampleRate / 16000;
+    proc.onaudioprocess = (e) => {
+      const inp = e.inputBuffer.getChannelData(0);
+      const outLen = Math.floor(inp.length / ratio);
+      const pcm = new Int16Array(outLen);
+      let sumSq = 0;
+      for (let i = 0; i < outLen; i++) {
+        const s = Math.max(-1, Math.min(1, inp[Math.floor(i * ratio)] || 0));
+        sumSq += s * s;
+        pcm[i] = s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff);
+      }
+      sendPcmBuffer(pcm.buffer, Math.sqrt(sumSq / Math.max(1, outLen)));
+    };
+    src.connect(proc);
+    const silentGain = ctx.createGain();
+    silentGain.gain.value = 0;
+    proc.connect(silentGain);
+    silentGain.connect(ctx.destination);
+    liveState.fallbackProc = proc;
+  }
+}
+
+function stopLiveVoiceSession(statusMsg = "مکالمه پایان یافت") {
+  liveState.connected = false;
+  liveState.setupDone = false;
+  liveState.muted = false;
+  liveState.pttActive = false;
+  liveState.pttDownTs = 0;
+  _stopLiveAudioPlayback();
+
+  if (liveState.workletNode) {
+    try { liveState.workletNode.disconnect(); } catch (_) {}
+    liveState.workletNode = null;
+  }
+  if (liveState.fallbackProc) {
+    try { liveState.fallbackProc.disconnect(); } catch (_) {}
+    liveState.fallbackProc = null;
+  }
+  if (liveState.captureCtx) {
+    try { liveState.captureCtx.close(); } catch (_) {}
+    liveState.captureCtx = null;
+  }
+  if (liveState.micStream) {
+    for (const tr of liveState.micStream.getTracks()) tr.stop();
+    liveState.micStream = null;
+  }
+  if (liveState.ws) {
+    try {
+      if (liveState.ws.readyState === WebSocket.OPEN) liveState.ws.close(1000, "User ended session");
+    } catch (_) {}
+    liveState.ws = null;
+  }
+  liveState.userTurnBuf = "";
+  liveState.aiTurnBuf = "";
+  liveState.interimEl = null;
+  liveState.userBubbleEl = null;
+  liveState.aiBubbleEl = null;
+  _updateLiveUiState(statusMsg, "");
+}
+
+function _buildRealtimeInputConfig(vadMode) {
+  if (vadMode === "ptt") {
+    return { automaticActivityDetection: { disabled: true } };
+  }
+  if (vadMode === "normal") {
+    return {
+      automaticActivityDetection: {
+        disabled: false,
+        startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+        endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+        prefixPaddingMs: 40,
+        silenceDurationMs: 1000,
+      },
+    };
+  }
+  return {
+    automaticActivityDetection: {
+      disabled: false,
+      startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+      endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+      prefixPaddingMs: 120,
+      silenceDurationMs: 2200,
+    },
+  };
+}
+
+function _setPttTalking(active) {
+  if (!liveState.connected || !liveState.setupDone || liveState.vadMode !== "ptt") return;
+  if (!liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return;
+  if (active === liveState.pttActive) return;
+  liveState.pttActive = active;
+  if (active) {
+    _stopLiveAudioPlayback();
+    liveState.muted = false;
+    liveState.ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+    _updateLiveUiState("در حال گوش دادن کامل (بدون قطع وسط فکر کردن)...", "connected");
+  } else {
+    liveState.muted = true;
+    liveState.ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+    _updateLiveUiState("در حال پردازش پاسخ...", "");
+  }
+}
+
+async function startLiveVoiceSession() {
+  if (liveState.connected) {
+    stopLiveVoiceSession("مکالمه پایان یافت");
+    return;
+  }
+  const ctx = _getLiveBookContext();
+  liveState.model = els.liveModelSelect.value || "gemini-4-live";
+  liveState.voice = els.liveVoiceSelect.value || "Aoede";
+  liveState.vadMode = (els.liveVadSelect && els.liveVadSelect.value) || "long";
+  liveState.pttActive = false;
+  liveState.muted = liveState.vadMode === "ptt";
+  els.liveMuteBtn.textContent = "🎤 میکروفن باز";
+  _updateLiveUiState("در حال دریافت توکن امن و دسترسی میکروفن...", "");
+
+  try {
+    const tokRes = await fetch("/api/live-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: liveState.model,
+        lang: state.lang,
+        ...ctx,
+      }),
+    });
+    const tokData = await tokRes.json();
+    if (!tokRes.ok || tokData.error) {
+      throw new Error(tokData.error || "خطا در راه‌اندازی سرویس Live");
+    }
+
+    await _startMicCapture();
+    _updateLiveUiState("در حال اتصال به ندای کتاب (Gemini 4 Live)...", "");
+
+    const ws = new WebSocket(tokData.ws_url);
+    liveState.ws = ws;
+    liveState.connected = true;
+    liveState.setupDone = false;
+
+    ws.onopen = () => {
+      const setupMsg = {
+        setup: {
+          model: tokData.model,
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: liveState.voice },
+              },
+            },
+          },
+          systemInstruction: {
+            parts: [{ text: tokData.system_instruction }],
+          },
+          tools: tokData.tools || [],
+          realtimeInputConfig: _buildRealtimeInputConfig(liveState.vadMode),
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          contextWindowCompression: { slidingWindow: {} },
+          sessionResumption: {},
+        },
+      };
+      ws.send(JSON.stringify(setupMsg));
+    };
+
+    ws.onmessage = async (event) => {
+      let msg;
+      try {
+        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+        msg = JSON.parse(raw);
+      } catch (_) {
+        return;
+      }
+
+      if (msg.setupComplete) {
+        liveState.setupDone = true;
+        if (liveState.vadMode === "ptt") {
+          _updateLiveUiState("حالت دستی آماده · دکمه صحبت یا Space را بزنید", "");
+        } else {
+          _updateLiveUiState("متصل · صحبت کنید (صبر بالا هنگام مکث فعال است)", "connected");
+        }
+        _appendLiveItem("tool", `🟢 ندای کتاب متصل شد (${liveState.model} · ${liveState.voice})`);
+        const customImgCtx = liveState.pendingImageCtx;
+        liveState.pendingImageCtx = null;
+        if (customImgCtx) {
+          await _sendImageToLiveIfPresent(customImgCtx);
+        } else {
+          await _sendImageToLiveIfPresent(ctx);
+        }
+        if (liveState.pendingExplainCtx) {
+          const ex = liveState.pendingExplainCtx;
+          liveState.pendingExplainCtx = null;
+          _sendExplainExcerptTurn(ex);
+        }
+        return;
+      }
+
+      if (msg.toolCall?.functionCalls?.length) {
+        _handleLiveToolCalls(msg.toolCall.functionCalls, _getLiveBookContext());
+      }
+
+      if (msg.goAway) {
+        _appendLiveItem("tool", "⏳ زمان این نشست رو به پایان است — در صورت نیاز دوباره متصل شوید.");
+      }
+
+      const sc = msg.serverContent;
+      if (!sc) return;
+
+      if (sc.interrupted) {
+        _stopLiveAudioPlayback();
+        liveState.aiBubbleEl = null;
+        liveState.aiTurnBuf = "";
+        _updateLiveUiState("قطع صحبت — در حال گوش دادن...", "connected");
+      }
+
+      if (sc.interimInputTranscription?.text) {
+        if (!liveState.interimEl) {
+          liveState.interimEl = _appendLiveItem("user interim", sc.interimInputTranscription.text);
+        } else {
+          liveState.interimEl.textContent = sc.interimInputTranscription.text;
+          els.liveTranscript.scrollTop = els.liveTranscript.scrollHeight;
+        }
+      }
+
+      if (sc.inputTranscription?.text) {
+        liveState.userTurnBuf += sc.inputTranscription.text;
+        if (liveState.interimEl) {
+          liveState.interimEl.classList.remove("interim");
+          liveState.interimEl.textContent = liveState.userTurnBuf;
+          liveState.userBubbleEl = liveState.interimEl;
+          liveState.interimEl = null;
+        } else if (!liveState.userBubbleEl) {
+          liveState.userBubbleEl = _appendLiveItem("user", liveState.userTurnBuf);
+        } else {
+          liveState.userBubbleEl.textContent = liveState.userTurnBuf;
+        }
+        els.liveTranscript.scrollTop = els.liveTranscript.scrollHeight;
+      }
+
+      if (sc.modelTurn?.parts) {
+        for (const part of sc.modelTurn.parts) {
+          if (part.inlineData?.data) {
+            _updateLiveUiState("دستیار در حال پاسخ صوتی...", "speaking");
+            _enqueuePcm24k(part.inlineData.data);
+          }
+        }
+      }
+
+      if (sc.outputTranscription?.text) {
+        liveState.aiTurnBuf += sc.outputTranscription.text;
+        if (!liveState.aiBubbleEl) {
+          liveState.aiBubbleEl = _appendLiveItem("model", liveState.aiTurnBuf);
+        } else {
+          liveState.aiBubbleEl.textContent = liveState.aiTurnBuf;
+        }
+        els.liveTranscript.scrollTop = els.liveTranscript.scrollHeight;
+      }
+
+      if (sc.turnComplete) {
+        const qLog = liveState.userTurnBuf.trim();
+        const aLog = liveState.aiTurnBuf.trim();
+        if (qLog && aLog) {
+          const logCtx = _getLiveBookContext();
+          fetch("/api/live-log", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...logCtx,
+              question: qLog,
+              answer: aLog,
+              model: liveState.model,
+            }),
+          }).then((r) => r.json()).then((d) => {
+            if (typeof d.memory_count === "number") els.memoryCount.textContent = d.memory_count;
+          }).catch(() => {});
+        }
+        liveState.userTurnBuf = "";
+        liveState.aiTurnBuf = "";
+        liveState.userBubbleEl = null;
+        liveState.aiBubbleEl = null;
+        if (!liveState.activeSources.length && liveState.connected) {
+          _updateLiveUiState(liveState.muted ? "میکروفن بی‌صداست" : "در حال گوش دادن...", liveState.muted ? "" : "connected");
+        }
+      }
+    };
+
+    ws.onerror = () => {
+      _appendLiveItem("tool", "❌ خطا در ارتباط سوکت Live (اتصال اینترنت یا کلید API را بررسی کنید)");
+    };
+
+    ws.onclose = (ev) => {
+      const reason = ev.reason ? ` (${ev.code}: ${ev.reason})` : ` (${ev.code})`;
+      if (liveState.connected) {
+        stopLiveVoiceSession(`اتصال بسته شد${reason}`);
+      }
+    };
+  } catch (err) {
+    stopLiveVoiceSession(`خطا: ${err.message || err}`);
+    _appendLiveItem("tool", `❌ ${err.message || err}`);
+  }
+}
+
+function _sendExplainExcerptTurn(ctx) {
+  if (!liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return;
+  const sel = (ctx?.selected_text || "").trim();
+  if (!sel) return;
+  const surrounding = (ctx?.context_text || "").trim().slice(0, 1400);
+  const prompt = state.lang === "en"
+    ? `Please explain this selected excerpt clearly and concisely out loud in spoken English (${ctx.book_title || "book"}, page ${ctx.book_page || ""}):\n"${sel}"` + (surrounding ? `\n\nSurrounding context:\n${surrounding}` : "")
+    : `لطفاً همین متن انتخاب‌شده از کتاب «${ctx.book_title || ""}» (صفحه ${ctx.book_page || ""}) را خیلی روان، دقیق و به‌صورت صوتی و خلاصه برایم توضیح بده:\n«${sel}»` + (surrounding ? `\n\nبافت اطراف متن:\n${surrounding}` : "");
+  _appendLiveItem("user", `🎙️ توضیح صوتی: «${sel.slice(0, 110)}${sel.length > 110 ? "..." : ""}»`);
+  liveState.userTurnBuf = `توضیح صوتی: ${sel.slice(0, 120)}`;
+  liveState.ws.send(JSON.stringify({
+    clientContent: {
+      turns: [{ role: "user", parts: [{ text: prompt }] }],
+      turnComplete: true,
+    },
+  }));
+}
+
+function openLiveVoiceModal(opts = false) {
+  const cfg = typeof opts === "boolean" ? { autoStart: opts, explainSelection: false } : (opts || {});
+  const ctx = cfg.discussImageCtx || _getLiveBookContext();
+  if (ctx.book_title) {
+    const ch = ctx.chapter_title ? ` · ${ctx.chapter_title}` : "";
+    const pg = ctx.book_page ? ` · ص ${ctx.book_page}` : "";
+    const imgTag = cfg.discussImageCtx ? ` · 🖼️ ${cfg.discussImageCtx.kind_label || "تصویر"}` : "";
+    els.liveContextChip.textContent = `📖 ${ctx.book_title}${ch}${pg}${imgTag}`;
+  } else {
+    els.liveContextChip.textContent = "📚 دسترسی به کل کتابخانه (با جستجوی خودکار)";
+  }
+  els.liveVoiceModal.classList.remove("hidden");
+
+  if (cfg.discussImageCtx) {
+    liveState.pendingExplainCtx = null;
+    if (liveState.connected && liveState.setupDone) {
+      _stopLiveAudioPlayback();
+      _sendImageToLiveIfPresent(cfg.discussImageCtx);
+      return;
+    }
+    liveState.pendingImageCtx = cfg.discussImageCtx;
+  } else if (cfg.explainSelection && ctx.selected_text) {
+    liveState.pendingImageCtx = null;
+    if (liveState.connected && liveState.setupDone) {
+      _stopLiveAudioPlayback();
+      _sendExplainExcerptTurn(ctx);
+      return;
+    }
+    liveState.pendingExplainCtx = ctx;
+  } else {
+    liveState.pendingExplainCtx = null;
+    liveState.pendingImageCtx = null;
+  }
+
+  if (cfg.autoStart && !liveState.connected) {
+    startLiveVoiceSession();
+  }
+}
+
+function bindLiveVoiceEvents() {
+  els.liveVoiceTopBtn.onclick = () => openLiveVoiceModal({ autoStart: false, explainSelection: false });
+  els.closeLiveVoiceBtn.onclick = () => {
+    els.liveVoiceModal.classList.add("hidden");
+  };
+  els.liveConnectBtn.onclick = startLiveVoiceSession;
+
+  if (els.livePttBtn) {
+    els.livePttBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (!liveState.connected || liveState.vadMode !== "ptt") return;
+      if (!liveState.pttActive) {
+        liveState.pttDownTs = Date.now();
+        _setPttTalking(true);
+      } else {
+        liveState.pttDownTs = 0;
+        _setPttTalking(false);
+      }
+    });
+    window.addEventListener("pointerup", () => {
+      if (liveState.pttActive && liveState.pttDownTs && (Date.now() - liveState.pttDownTs) > 420) {
+        liveState.pttDownTs = 0;
+        _setPttTalking(false);
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || e.repeat) return;
+    if (els.liveVoiceModal.classList.contains("hidden")) return;
+    const tag = (document.activeElement?.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (!liveState.connected || liveState.vadMode !== "ptt") return;
+    e.preventDefault();
+    if (!liveState.pttActive) {
+      liveState.pttDownTs = Date.now();
+      _setPttTalking(true);
+    } else {
+      liveState.pttDownTs = 0;
+      _setPttTalking(false);
+    }
+  });
+  document.addEventListener("keyup", (e) => {
+    if (e.code !== "Space") return;
+    if (liveState.pttActive && liveState.pttDownTs && (Date.now() - liveState.pttDownTs) > 420) {
+      liveState.pttDownTs = 0;
+      _setPttTalking(false);
+    }
+  });
+
+  els.liveMuteBtn.onclick = () => {
+    if (!liveState.connected) return;
+    liveState.muted = !liveState.muted;
+    els.liveMuteBtn.textContent = liveState.muted ? "🔇 میکروفن بی‌صدا" : "🎤 میکروفن باز";
+    if (liveState.muted && liveState.ws?.readyState === WebSocket.OPEN) {
+      liveState.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      _updateLiveUiState("میکروفن بی‌صداست", "");
+    } else {
+      _updateLiveUiState("در حال گوش دادن...", "connected");
+    }
+  };
+
+  els.liveSendCtxBtn.onclick = async () => {
+    if (!liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return;
+    const ctx = _getLiveBookContext();
+    const snippet = ctx.selected_text || ctx.context_text;
+    const note = `[Updated Reading Position: ${ctx.book_title} | ${ctx.chapter_title} | Page ${ctx.book_page}]\n${snippet}`;
+    liveState.ws.send(JSON.stringify({
+      clientContent: {
+        turns: [{ role: "user", parts: [{ text: note }] }],
+        turnComplete: false,
+      },
+    }));
+    _appendLiveItem("tool", `📖 صفحه فعلی (${ctx.chapter_title || "کتاب"}) به مکالمه اضافه شد`);
+    await _sendImageToLiveIfPresent(ctx);
+  };
+
+  els.liveTextForm.onsubmit = (e) => {
+    e.preventDefault();
+    const txt = els.liveTextInput.value.trim();
+    if (!txt || !liveState.ws || liveState.ws.readyState !== WebSocket.OPEN) return;
+    els.liveTextInput.value = "";
+    liveState.userTurnBuf = (liveState.userTurnBuf + " " + txt).trim();
+    _appendLiveItem("user", txt);
+    liveState.ws.send(JSON.stringify({ realtimeInput: { text: txt } }));
+  };
+}
+
+init();

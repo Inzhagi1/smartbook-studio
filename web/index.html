@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartBook Studio — Zotero + AI Library</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%232563eb'/><stop offset='1' stop-color='%234f46e5'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='26' font-family='sans-serif' font-weight='bold'>SB</text></svg>" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Unified Glass Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="backToLibBtn" class="pill-btn lib-back-btn hidden" dir="rtl" title="بازگشت به قفسه کتابخانه">
+        ← کتابخانه
+      </button>
+      <button id="toggleTocBtn" class="icon-btn hidden" title="فهرست مطالب">☰</button>
+      <div class="brand">
+        <span class="brand-badge">SB</span>
+        <div>
+          <div class="brand-title" id="brandTitle">SmartBook Studio</div>
+          <div class="brand-sub" id="brandSub">Zotero + AI Academic Library</div>
+        </div>
+      </div>
+      <select id="chapterSelect" class="chapter-select hidden" title="Select Chapter"></select>
+    </div>
+
+    <div class="topbar-center">
+      <div class="search-wrap">
+        <div class="search-box">
+          <span class="search-ico">🔍</span>
+          <input id="searchInput" type="text" placeholder="Search all books, formulas, or page #..." />
+          <button id="searchModeBtn" class="search-mode-btn" title="تغییر بین جستجوی فوری (FTS) و معنایی (Embedding 2)" dir="rtl">FTS</button>
+          <span id="searchCount" class="search-count"></span>
+          <kbd class="kbd-hint">Ctrl K</kbd>
+        </div>
+        <div id="searchDropdown" class="search-dropdown hidden"></div>
+      </div>
+    </div>
+
+    <div class="topbar-right" dir="rtl">
+      <button id="liveVoiceTopBtn" class="pill-btn live-cta" title="ندای کتاب — گفتگوی صوتی زنده روی کتاب‌هایتان">
+        <span class="live-btn-dot" id="liveTopDot"></span>
+        <span>🎙️ ندای کتاب</span>
+      </button>
+      <button id="importBookBtn" class="primary-btn compact-cta">+ افزودن کتاب</button>
+      <button id="agyTopBtn" class="pill-btn hidden" title="ارسال این کتاب برای بررسی حرفه‌ای به Antigravity">✨ Antigravity</button>
+      <button id="langToggleBtn" class="pill-btn" title="تغییر زبان پاسخ هوش مصنوعی">
+        پاسخ: <strong id="langLabel">فارسی</strong>
+      </button>
+      <select id="modelSelect" class="model-select" dir="ltr" title="AI Model Router">
+        <option value="auto">هوشمند</option>
+      </select>
+      <button id="settingsBtn" class="pill-btn key-pill">
+        <span id="keyDot" class="dot dot-warn"></span>
+        <span>⚙ کلید API</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: ZOTERO LIBRARY HOME -->
+  <div id="libraryView" class="library-workspace" dir="rtl">
+    <!-- Left Sidebar: Collections & Filters -->
+    <aside class="lib-sidebar">
+      <div class="lib-nav-group">
+        <div class="lib-sec-title">قفسه‌ها و فیلترها</div>
+        <button class="lib-filter-btn active" data-filter="all">
+          <span>📚 همه کتاب‌ها</span>
+          <span id="countAll" class="lib-count">0</span>
+        </button>
+        <button class="lib-filter-btn" data-filter="starred">
+          <span>⭐ نشان‌شده‌ها</span>
+          <span id="countStar" class="lib-count">0</span>
+        </button>
+        <button class="lib-filter-btn" data-filter="needs_agy">
+          <span>🟡 در صف Antigravity</span>
+          <span id="countNeedsAgy" class="lib-count">0</span>
+        </button>
+        <button class="lib-filter-btn" data-filter="agy_refined">
+          <span>✨ بهینه‌شده Antigravity</span>
+          <span id="countRefined" class="lib-count">0</span>
+        </button>
+      </div>
+
+      <div class="lib-nav-group">
+        <div class="lib-sec-head">
+          <span class="lib-sec-title">کالکشن‌ها (Zotero)</span>
+          <button id="newColBtn" class="mini-btn">+ جدید</button>
+        </div>
+        <div id="collectionList" class="collection-list"></div>
+      </div>
+
+      <div class="lib-nav-group">
+        <div class="lib-sec-title">برچسب‌ها (Tags)</div>
+        <div id="tagCloud" class="chip-row"></div>
+      </div>
+
+      <div class="lib-mem-card">
+        <div class="lib-mem-title">🧠 حافظه مشترک کل کتابخانه</div>
+        <div id="libProfileSummary" class="lib-mem-sub">در حال بارگذاری...</div>
+      </div>
+    </aside>
+
+    <!-- Center Main Book Shelf -->
+    <main class="lib-main">
+      <div id="ingestBanner" class="ingest-banner hidden">
+        <div class="ingest-head">
+          <span id="ingestMsg">در حال پردازش PDF...</span>
+          <span id="ingestPct" dir="ltr">0%</span>
+        </div>
+        <div class="quota-bar"><div id="ingestBar" class="quota-fill" style="width:0%"></div></div>
+      </div>
+
+      <div class="lib-toolbar">
+        <div>
+          <h2 id="libViewHeading" class="lib-heading">همه کتاب‌های کتابخانه</h2>
+          <div id="libViewSub" class="lib-sub">روی هر کتاب کلیک کنید تا مشخصات Zotero آن را ببینید، یا مستقیماً بازش کنید.</div>
+        </div>
+        <button id="openGlobalMemoryBtn" class="pill-btn">🧠 حافظه و سهمیه مدل‌ها</button>
+      </div>
+
+      <div id="booksGrid" class="books-grid"></div>
+    </main>
+
+    <!-- Right Zotero Metadata & Export Inspector -->
+    <aside id="inspectorPane" class="lib-inspector">
+      <div id="inspectorEmpty" class="empty-hero" style="margin-top:40px;">
+        <div class="empty-hero-icon">📖</div>
+        <div class="empty-hero-title">بازرس Zotero</div>
+        <div class="empty-hint">یک کتاب را از قفسه انتخاب کنید تا متادیتا، BibTeX، برچسب‌ها و خروجی جزوه/Anki را ببینید.</div>
+      </div>
+
+      <div id="inspectorBody" class="inspector-body hidden">
+        <div class="insp-header">
+          <span id="inspStatusBadge" class="status-pill">آماده</span>
+          <button id="inspStarBtn" class="icon-btn" title="نشان‌گذاری">☆</button>
+        </div>
+        <div class="insp-actions-top">
+          <button id="inspOpenBtn" class="primary-btn" style="flex:1">📖 باز کردن برای مطالعه</button>
+          <button id="inspAgyBtn" class="pill-btn">✨ اصلاح با Antigravity</button>
+        </div>
+
+        <div class="insp-stats" id="inspStats"></div>
+
+        <label class="field-label">شابک (ISBN) + دریافت خودکار اطلاعات</label>
+        <div class="path-picker-row">
+          <input id="inspIsbn" class="text-input" dir="ltr" placeholder="978-0387448978" />
+          <button id="inspLookupIsbnBtn" type="button" class="pill-btn" style="white-space:nowrap;" title="دریافت خودکار عنوان، نویسنده، ناشر و سال انتشار از روی ISBN">🪄 دریافت</button>
+        </div>
+        <div id="inspIsbnMsg" class="settings-msg" style="margin:4px 0 8px;"></div>
+
+        <label class="field-label">عنوان کتاب / مقاله</label>
+        <input id="inspTitle" class="text-input" dir="auto" />
+
+        <label class="field-label">نویسندگان</label>
+        <input id="inspAuthors" class="text-input" dir="auto" />
+
+        <div class="two-col-fields">
+          <div>
+            <label class="field-label">سال انتشار</label>
+            <input id="inspYear" class="text-input" dir="ltr" />
+          </div>
+          <div>
+            <label class="field-label">دسته‌بندی</label>
+            <input id="inspCategory" class="text-input" dir="auto" />
+          </div>
+        </div>
+
+        <label class="field-label">ناشر</label>
+        <input id="inspPublisher" class="text-input" dir="auto" />
+
+        <label class="field-label">برچسب‌ها (با ویرگول جدا کنید)</label>
+        <input id="inspTags" class="text-input" dir="auto" />
+
+        <label class="field-label">کالکشن‌ها</label>
+        <div id="inspColChecks" class="col-checks"></div>
+
+        <div class="insp-save-row">
+          <button id="inspSaveBtn" class="primary-btn">💾 ذخیره تغییرات Zotero</button>
+          <span id="inspSavedMsg" class="settings-msg"></span>
+        </div>
+
+        <div class="insp-section">
+          <div class="mem-sec-head">
+            <span>📑 استناد BibTeX</span>
+            <button id="copyBibtexBtn" class="mini-btn">📋 کپی</button>
+          </div>
+          <pre id="inspBibtex" class="bibtex-box" dir="ltr"></pre>
+        </div>
+
+        <div class="insp-section">
+          <div class="mem-sec-head"><span>🎓 خروجی یادداشت و مرور</span></div>
+          <div class="export-row">
+            <button id="exportMdBtn" class="mini-btn">📝 جزوه Markdown</button>
+            <button id="exportAnkiBtn" class="mini-btn">🃏 فلش‌کارت Anki</button>
+            <button id="exportBibBtn" class="mini-btn">📥 فایل .bib</button>
+          </div>
+        </div>
+
+        <div class="insp-section" style="border-color:rgba(220,38,38,0.18);">
+          <button id="inspDeleteBtn" class="mini-btn danger-btn" style="width:100%">🗑️ حذف کتاب از کتابخانه</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- VIEW 2: INTERACTIVE BOOK READER -->
+  <div id="readerView" class="workspace hidden">
+    <aside id="tocSidebar" class="toc-sidebar">
+      <div class="toc-header">Chapters / Sections</div>
+      <div id="chapterNav" class="chapter-nav"></div>
+      <div class="toc-header">In This Section</div>
+      <nav id="tocNav" class="toc-nav"></nav>
+    </aside>
+
+    <main id="readerScroll" class="reader-main">
+      <article id="bookContent" class="book-article">
+        <div class="loading-box">Loading chapter...</div>
+      </article>
+      <div class="chapter-pager">
+        <button id="prevChBtn" class="pager-btn">← Previous Section</button>
+        <button id="nextChBtn" class="pager-btn">Next Section →</button>
+      </div>
+    </main>
+
+    <aside id="aiDrawer" class="ai-drawer" dir="rtl">
+      <div class="drawer-tabs">
+        <button id="tabAiBtn" class="tab-btn active">✨ دستیار</button>
+        <button id="tabNotesBtn" class="tab-btn">🖍️ هایلایت و یادداشت (<span id="notesCount">0</span>)</button>
+        <button id="tabMemoryBtn" class="tab-btn">🧠 حافظه (<span id="memoryCount">0</span>)</button>
+      </div>
+
+      <!-- AI Tab -->
+      <div id="aiPanel" class="drawer-panel active">
+        <div id="contextPreview" class="context-preview empty">
+          <div class="empty-hero">
+            <div class="empty-hero-icon">⚗️</div>
+            <div class="empty-hero-title">دستیار هوشمند مطالعه</div>
+            <div class="empty-hint">
+              متن انگلیسی را <strong>Select</strong> کنید، هایلایت رنگی بزنید، یا روی دکمه تحلیل شکل‌ها بزنید. همچنین می‌توانید روی متن پاسخ‌های هوش مصنوعی <strong>ریپلای</strong> بزنید.
+            </div>
+          </div>
+        </div>
+
+        <div id="crossRefBox" class="crossref-box hidden"></div>
+        <div id="chatMessages" class="chat-messages"></div>
+
+        <form id="askForm" class="ask-form">
+          <div id="replyBanner" class="reply-banner hidden">
+            <div class="reply-banner-body">
+              <div class="reply-banner-label">↩️ در پاسخ به بخشی از جواب هوش مصنوعی:</div>
+              <div id="replyBannerText" class="reply-banner-text"></div>
+            </div>
+            <button id="clearReplyBtn" type="button" class="reply-banner-close" title="لغو ریپلای">✕</button>
+          </div>
+          <div class="composer-box">
+            <textarea id="questionInput" rows="2" placeholder="سؤالتان درباره متن انتخاب‌شده را بنویسید..."></textarea>
+            <div class="ask-actions">
+              <span class="ask-tip">Enter ارسال · Shift+Enter خط جدید</span>
+              <button id="sendBtn" type="submit" class="primary-btn">پرسش از هوش مصنوعی ↑</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Highlights & Notes Tab -->
+      <div id="notesPanel" class="drawer-panel">
+        <div class="notes-toolbar">
+          <button id="readerExportMdBtn" class="mini-btn">📝 دانلود جزوه MD</button>
+          <button id="readerExportAnkiBtn" class="mini-btn">🃏 خروجی Anki</button>
+        </div>
+        <div id="highlightsList" class="notes-list" style="flex:0 0 auto; max-height:42%; border-bottom:1px solid var(--border);"></div>
+        <div id="notesList" class="notes-list"></div>
+      </div>
+
+      <!-- Memory, Profile & Model Router Tab -->
+      <div id="memoryPanel" class="drawer-panel">
+        <div class="memory-scroll">
+          <section class="mem-section">
+            <div class="mem-sec-head">
+              <span>🎓 پروفایل یادگیری مشترک (کل کتابخانه)</span>
+              <span id="profileDepthBadge" class="mem-badge">۰ گفتگو</span>
+            </div>
+            <div id="profileBox" class="profile-box"></div>
+          </section>
+
+          <section class="mem-section">
+            <div class="mem-sec-head">
+              <span>⚡ تقسیم کار و سهمیه مدل‌ها</span>
+              <span class="mem-sub-note">Decision 1 + Embedding 2 + Gemma 4 + Gemini 3/4</span>
+            </div>
+            <div id="quotaGrid" class="quota-grid"></div>
+          </section>
+
+          <section class="mem-section">
+            <div class="mem-sec-head">
+              <span>🗂️ حافظه گفتگوهای کل کتابخانه</span>
+              <button id="clearMemoryBtn" class="mini-btn">پاک‌سازی حافظه</button>
+            </div>
+            <div id="memoryList" class="memory-list"></div>
+          </section>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Floating Book Selection Popover (AI + Zotero Highlights) -->
+  <div id="selectionPopover" class="selection-popover hidden" dir="rtl">
+    <button data-mode="explain" class="pop-btn">💡 توضیح</button>
+    <button data-mode="mechanism" class="pop-btn">⚗️ مکانیسم</button>
+    <button data-mode="translate" class="pop-btn">🇮🇷 ترجمه</button>
+    <button data-mode="voice" class="pop-btn">🎙️ توضیح صوتی</button>
+    <button data-mode="custom" class="pop-btn pop-accent">💬 سؤال</button>
+    <span class="pop-sep"></span>
+    <button data-hl="yellow" class="hl-dot hl-y" title="هایلایت زرد"></button>
+    <button data-hl="green" class="hl-dot hl-g" title="هایلایت سبز"></button>
+    <button data-hl="blue" class="hl-dot hl-b" title="هایلایت آبی"></button>
+    <button data-hl="pink" class="hl-dot hl-p" title="هایلایت صورتی"></button>
+  </div>
+
+  <!-- Floating AI Answer Selection Reply Popover -->
+  <div id="replyPopover" class="selection-popover reply-popover hidden" dir="rtl">
+    <button id="replyQuoteBtn" type="button" class="pop-btn pop-accent">↩️ ریپلای به این بخش</button>
+  </div>
+
+  <!-- Import PDF Modal -->
+  <div id="importModal" class="modal-backdrop hidden" dir="rtl">
+    <div class="modal-card" style="max-height:90vh;overflow-y:auto;">
+      <div class="modal-head">
+        <h3>➕ افزودن کتاب جدید به کتابخانه</h3>
+        <button id="closeImportModalBtn" class="icon-btn">✕</button>
+      </div>
+      <p class="modal-desc">
+        می‌توانید کد ISBN کتاب را وارد کنید تا مشخصات کامل آن خودکار دریافت شود، یا فایل PDF را انتخاب کنید (حتی بدون PDF هم می‌توان مرجع کتاب را ثبت کرد و بعداً فایل را وصل کرد).
+      </p>
+      <label class="field-label">شابک (ISBN) — تکمیل خودکار اطلاعات کتاب</label>
+      <div class="path-picker-row">
+        <input id="importIsbn" class="text-input" dir="ltr" placeholder="مثلاً: 9780387448978 یا 0-387-44897-7" />
+        <button id="lookupImportIsbnBtn" type="button" class="pill-btn" style="white-space:nowrap;">🪄 استعلام ISBN</button>
+      </div>
+      <div id="importIsbnBadge" class="key-info hidden"></div>
+      <label class="field-label">فایل یا مسیر PDF (اختیاری در صورت ثبت با ISBN)</label>
+      <div class="path-picker-row">
+        <input id="importPdfPath" class="text-input" dir="ltr" placeholder="C:\Books\mybook.pdf یا دکمه انتخاب فایل را بزنید" />
+        <input id="importPdfFile" type="file" accept=".pdf,application/pdf" class="hidden" />
+        <button id="browsePdfBtn" type="button" class="pill-btn" style="white-space:nowrap;">📂 انتخاب فایل</button>
+      </div>
+      <div id="importFileBadge" class="key-info hidden"></div>
+      <label class="field-label">عنوان کتاب (از ISBN یا PDF خوانده می‌شود)</label>
+      <input id="importTitle" class="text-input" dir="auto" placeholder="مثلاً: Organic Chemistry (Clayden)" />
+      <div class="two-col-fields">
+        <div>
+          <label class="field-label">نویسندگان</label>
+          <input id="importAuthors" class="text-input" dir="auto" />
+        </div>
+        <div>
+          <label class="field-label">کالکشن</label>
+          <select id="importCollection" class="text-input"></select>
+        </div>
+      </div>
+      <div class="two-col-fields">
+        <div>
+          <label class="field-label">ناشر</label>
+          <input id="importPublisher" class="text-input" dir="auto" />
+        </div>
+        <div>
+          <label class="field-label">سال انتشار / دسته‌بندی</label>
+          <div style="display:flex;gap:6px;">
+            <input id="importYear" class="text-input" dir="ltr" placeholder="سال" style="max-width:86px;" />
+            <input id="importCategory" class="text-input" dir="auto" placeholder="دسته‌بندی" />
+          </div>
+        </div>
+      </div>
+      <label class="field-label">برچسب‌ها (با ویرگول جدا کنید)</label>
+      <input id="importTags" class="text-input" dir="auto" placeholder="شیمی آلی, مرجع, ترم ۴" />
+      <div class="modal-footer">
+        <button id="startImportBtn" class="primary-btn">افزودن کتاب به کتابخانه</button>
+        <span id="importMsg" class="settings-msg"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send to Antigravity Modal -->
+  <div id="agyModal" class="modal-backdrop hidden" dir="rtl">
+    <div class="modal-card" style="width:520px;">
+      <div class="modal-head">
+        <h3>✨ بررسی و اصلاح حرفه‌ای با Antigravity</h3>
+        <button id="closeAgyModalBtn" class="icon-btn">✕</button>
+      </div>
+      <p class="modal-desc">
+        کارهای استاندارد قبلاً با موتور خودکار انجام شده‌اند. اگر این کتاب ساختار پیچیده، جدول به‌هم‌ریخته یا نیاز به ترجمه دقیق دارد، موارد زیر را تیک بزنید و دستور آماده را برای Antigravity بفرستید:
+      </p>
+      <div id="agyBookLabel" class="key-info"></div>
+      <div class="agy-checks">
+        <label><input type="checkbox" value="اصلاح جداول و برش دقیق شکل‌ها" checked /> اصلاح جداول و برش دقیق شکل‌ها</label>
+        <label><input type="checkbox" value="تمیزکردن متن دوستونی و فرمول‌ها" /> تمیزکردن متن دو‌ستونی و فرمول‌ها</label>
+        <label><input type="checkbox" value="ترجمه روان فارسی یک یا چند فصل" /> ترجمه روان فارسی یک یا چند فصل</label>
+      </div>
+      <label class="field-label">توضیحات دلخواه (مثلاً شماره صفحات یا فصل خاص)</label>
+      <textarea id="agyCustomNote" rows="2" class="text-input" placeholder="مثلاً: فصل ۵ جدول‌های صفحات ۱۱۰ تا ۱۲۵ درست کراپ نشده‌اند..."></textarea>
+
+      <div id="agyPromptBox" class="hidden" style="margin-top:10px;">
+        <label class="field-label">دستور آماده (در چت Antigravity Paste کنید):</label>
+        <textarea id="agyPromptOutput" rows="4" class="text-input" dir="rtl" readonly></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button id="submitAgyBtn" class="primary-btn">ثبت در صف و ساخت دستور آماده</button>
+        <button id="copyAgyPromptBtn" class="pill-btn hidden">📋 کپی دستور</button>
+        <span id="agyMsg" class="settings-msg"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Memory Modal (when opened from Library Home) -->
+  <div id="globalMemModal" class="modal-backdrop hidden" dir="rtl">
+    <div class="modal-card" style="width:560px; max-height:85vh; display:flex; flex-direction:column;">
+      <div class="modal-head">
+        <h3>🧠 پروفایل یادگیری مشترک و وضعیت ۱۰ مدل</h3>
+        <button id="closeGlobalMemBtn" class="icon-btn">✕</button>
+      </div>
+      <div id="globalMemContent" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" dir="rtl">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>تنظیمات اتصال به Gemini API</h3>
+        <button id="closeModalBtn" class="icon-btn">✕</button>
+      </div>
+      <p class="modal-desc">
+        کلید API فقط در فایل محلی <code>.env</code> سیستم شما ذخیره می‌شود. در حالت هوشمند، کارها بین ۱۰ مدل فعال شما (<code>Decision 1</code>، <code>Embedding 2</code>، <code>Gemma 4</code> و <code>Gemini 3/4</code>) تقسیم می‌شوند.
+      </p>
+      <label class="field-label" for="apiKeyInput">کلید Gemini API (GEMINI_API_KEY)</label>
+      <input id="apiKeyInput" type="password" dir="ltr" class="text-input" placeholder="AIza..." />
+      <div id="currentKeyInfo" class="key-info"></div>
+
+      <label class="field-label" for="defaultModelInput">مدل پیش‌فرض</label>
+      <select id="defaultModelInput" class="text-input" dir="ltr"></select>
+
+      <div class="modal-footer">
+        <button id="saveSettingsBtn" class="primary-btn">ذخیره تنظیمات</button>
+        <span id="settingsMsg" class="settings-msg"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Voice Chat Modal (Gemini 4 Live WebSocket) -->
+  <div id="liveVoiceModal" class="modal-backdrop hidden" dir="rtl">
+    <div class="modal-card live-modal-card">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="live-orb-mini" id="liveOrbMini"></span>
+          <div>
+            <h3 style="margin:0;">🎙️ ندای کتاب (Gemini 4 Live)</h3>
+            <div id="liveStatusText" class="live-status-sub">آماده اتصال بلادرنگ و خواندن مستقیم تمام کتاب‌ها</div>
+          </div>
+        </div>
+        <button id="closeLiveVoiceBtn" class="icon-btn" title="بستن">✕</button>
+      </div>
+
+      <div class="live-config-row">
+        <div class="live-cfg-item">
+          <label class="field-label" style="margin:0 0 3px;">مدل صوتی زنده</label>
+          <select id="liveModelSelect" class="text-input" dir="ltr">
+            <option value="gemini-4-live">Gemini 4 Live (پیشنهادی)</option>
+            <option value="gemini-3.8-live">Gemini 3.8 Live</option>
+            <option value="gemini-2.5-flash-native-audio-latest">Gemini 2.5 Native Audio</option>
+          </select>
+        </div>
+        <div class="live-cfg-item">
+          <label class="field-label" style="margin:0 0 3px;">صدای دستیار</label>
+          <select id="liveVoiceSelect" class="text-input" dir="ltr">
+            <option value="Aoede">Aoede (روان)</option>
+            <option value="Kore">Kore (آموزشی)</option>
+            <option value="Puck">Puck (پرانرژی)</option>
+            <option value="Charon">Charon (علمی)</option>
+            <option value="Fenrir">Fenrir (گرم)</option>
+            <option value="Zephyr">Zephyr (سریع)</option>
+          </select>
+        </div>
+        <div class="live-cfg-item">
+          <label class="field-label" style="margin:0 0 3px;">تحمل مکث و وقفه</label>
+          <select id="liveVadSelect" class="text-input" dir="rtl">
+            <option value="long" selected>صبر بالا هنگام فکر کردن (۲.۲ ثانیه)</option>
+            <option value="normal">گفتگوی سریع (۱ ثانیه)</option>
+            <option value="ptt">حالت دستی (فشار/کلیک برای صحبت)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="live-stage-bar">
+        <div class="live-wave" id="liveWave">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div id="liveContextChip" class="live-ctx-chip">آماده دسترسی به کل کتابخانه</div>
+      </div>
+
+      <div id="liveTranscript" class="live-transcript">
+        <div class="live-empty-note">
+          دکمه <strong>«شروع مکالمه زنده»</strong> را بزنید و با صدای خودتان بگویید مثلاً <strong>«بخش ۴.۱ را بخوان و ترجمه کن»</strong>. با حالت پیش‌فرضِ صبر بالا (یا حالت دستی)، بین فکر کردن و مکث‌ها وسط حرفتان نمی‌پرد.
+        </div>
+      </div>
+
+      <div class="live-controls-bar">
+        <button id="liveConnectBtn" type="button" class="primary-btn live-main-btn">🎙️ شروع ندای کتاب</button>
+        <button id="livePttBtn" type="button" class="pill-btn live-ptt-btn hidden">🎙️ کلیک یا نگه داشتن برای صحبت (Space)</button>
+        <button id="liveMuteBtn" type="button" class="pill-btn hidden">🎤 میکروفن باز</button>
+        <button id="liveSendCtxBtn" type="button" class="pill-btn hidden" title="ارسال صفحه یا متن انتخاب‌شده فعلی کتاب به همین مکالمه">📖 ارسال صفحه فعلی</button>
+      </div>
+
+      <form id="liveTextForm" class="live-text-row hidden">
+        <input id="liveTextInput" type="text" class="text-input" dir="auto" placeholder="می‌توانید وسط مکالمه صوتی متن یا فرمول هم بفرستید..." />
+        <button type="submit" class="pill-btn">ارسال</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Image & Table Zoom Lightbox -->
+  <div id="imgLightbox" class="lightbox-backdrop hidden" dir="rtl">
+    <div class="lightbox-toolbar">
+      <div class="lightbox-title" id="lightboxTitle">بزرگنمایی تصویر</div>
+      <div class="lightbox-controls">
+        <button id="lbZoomOutBtn" type="button" class="lb-btn" title="کوچک‌نمایی (-)">➖</button>
+        <span id="lbZoomPct" class="lb-pct" dir="ltr">100%</span>
+        <button id="lbZoomInBtn" type="button" class="lb-btn" title="بزرگ‌نمایی (+)">➕</button>
+        <button id="lbFitBtn" type="button" class="lb-btn" title="تناسب با پنجره (0)">⊡ تناسب</button>
+        <button id="lbActualBtn" type="button" class="lb-btn" title="بزرگ‌نمایی ۲ برابر">2x</button>
+        <button id="lbAskAiBtn" type="button" class="lb-btn lb-accent hidden">✨ تحلیل با هوش مصنوعی</button>
+        <button id="lbVoiceBtn" type="button" class="lb-btn lb-voice hidden">🎙️ ارسال به ندای کتاب</button>
+        <button id="lbCloseBtn" type="button" class="lb-btn lb-close" title="بستن (Esc)">✕ بستن</button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+      <img id="lightboxImg" class="lightbox-img" alt="Zoomed diagram or table" draggable="false" />
+    </div>
+    <div class="lightbox-hint">اسکرول ماوس: بزرگنمایی · کشیدن با ماوس: جابه‌جایی · دوبار کلیک: زوم سریع · Esc: بستن</div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

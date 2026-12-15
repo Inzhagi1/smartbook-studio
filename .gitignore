@@ -1,0 +1,19 @@
+# Secret credentials & user-specific runtime data
+.env
+library.db
+library.db-*
+antigravity_inbox.json
+books/
+
+# Python & IDE caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Temporary previews & logs
+preview_*.png
+*.log
+studio.log
