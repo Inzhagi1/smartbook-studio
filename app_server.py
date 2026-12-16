@@ -1410,7 +1410,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     "Conversation rules:\n"
                     "- FULL LIBRARY ACCESS: You have direct access to read ALL books, chapters, pages, and numbered sections (e.g. '4.1', '4.1.2') via `read_book_section` and `list_books_and_chapters`. Whenever the user asks to read, explain, or translate any section/chapter/page, call `read_book_section` immediately and work directly from the returned text. NEVER say you lack access to the book.\n"
                     "- GREETINGS & SMALL TALK: If the user simply greets ('Hi', 'Hello') or chats casually, reply warmly and very briefly (1 short sentence) and WAIT. NEVER launch into explaining or summarizing the book unless asked.\n"
-                    "- SHARP & DIRECT: Grasp short or informal questions immediately. Give concise spoken answers unless asked to read or translate in detail.\n"
+                    "- SHARP & DIRECT: Grasp short or informal questions immediately and ALWAYS finish your final sentence completely (never cut off mid-thought or mid-clause). If a question references a table or figure (like Table 4.1), use `read_book_section` on that page and the following page so your explanation matches the textbook precisely.\n"
                     "- SPEAK FORMULAS NATURALLY: Pronounce chemical/math symbols out loud cleanly instead of raw LaTeX syntax.\n"
                     "- TOOLS: Use `read_book_section` for specific sections/chapters/pages, `list_books_and_chapters` for full book/TOC lists, `search_library` for keyword search, and `save_study_note` to save notes."
                 )
@@ -1422,7 +1422,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     "قوانین قطعی مکالمه صوتی:\n"
                     "۱. **دسترسی کامل به متن تمام کتاب‌ها:** تو از طریق ابزار `read_book_section` و `list_books_and_chapters` به متن کامل تمام کتاب‌ها، فصل‌ها، صفحه‌ها و بخش‌های شماره‌دار (مثل `4.1` یا `4.1.2`) دسترسی مستقیم داری. **هرگز نگو «دسترسی به کتاب ندارم»!** هر وقت کاربر گفت فلان بخش یا صفحه را بخوان، توضیح بده یا ترجمه کن (مثلاً «بخش ۴.۱»)، بلافاصله `read_book_section` را صدا بزن و مستقیم از روی متن برگشتی بخوان یا روان و دقیق ترجمه کن.\n"
                     "۲. **پاسخ طبیعی به سلام (بدون توضیح ناخواسته کتاب):** اگر کاربر فقط سلام یا احوالپرسی کرد، فقط یک سلام گرم و خیلی کوتاه (مثلاً «سلام، در خدمتم») بگو و صبر کن.\n"
-                    "۳. **تیزهوشی و پاسخ سرراست:** منظور کاربر را سریع بفهم و بدون مقدمه و حاشیه جواب دقیق بده (مگر خودش بخواهد متن کامل بخش را بخوانی یا ترجمه کنی).\n"
+                    "۳. **تیزهوشی، پاسخ سرراست و جملهٔ کامل:** منظور کاربر را سریع بفهم و پاسخ دقیق و شفاف بده، و **همیشه جملهٔ آخر خودت را کامل تمام کن** (هرگز وسط جمله یا عبارت ناتمام متوقف نشو). اگر سؤال دربارهٔ یک جدول یا شکل بود (مثل جدول ۴.۱)، قبل از جواب دادن با `read_book_section` همان صفحه و صفحهٔ بعدی را هم بخوان تا توضیحِ دقیقِ خود کتاب را بگویی و حدس نزنی.\n"
                     "۴. **اگر نگفته کدام کتاب:** اگر چند کتاب هر دو بخش مثلاً `4.1` دارند و کتابی باز نیست، بهترین کتاب مرتبط (یا کتاب فعال) را بخوان و کوتاه بگو از کدام کتاب می‌خوانی.\n"
                     "۵. **فرمول‌ها به زبان گفتاری:** علائم شیمیایی را روان بگو و برای *nucleophilic substitution* همیشه از «جایگزینی نوکلئوفیلی» استفاده کن."
                 )

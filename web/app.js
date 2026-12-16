@@ -2679,6 +2679,9 @@ async function startLiveVoiceSession() {
 
       if (sc.interrupted) {
         _stopLiveAudioPlayback();
+        if (liveState.aiBubbleEl && liveState.aiTurnBuf.trim()) {
+          liveState.aiBubbleEl.textContent = `${liveState.aiTurnBuf.trim()} [قطع شد]`;
+        }
         liveState.aiBubbleEl = null;
         liveState.aiTurnBuf = "";
         _updateLiveUiState("قطع صحبت — در حال گوش دادن...", "connected");
