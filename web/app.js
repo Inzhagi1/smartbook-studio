@@ -48,6 +48,7 @@ const els = {
   langLabel: document.getElementById("langLabel"),
   modelSelect: document.getElementById("modelSelect"),
   settingsBtn: document.getElementById("settingsBtn"),
+  themeToggleBtn: document.getElementById("themeToggleBtn"),
   keyDot: document.getElementById("keyDot"),
 
   // Library View
@@ -1682,6 +1683,27 @@ async function init() {
     els.langLabel.textContent = state.lang === "fa" ? "فارسی" : "English";
   };
   els.modelSelect.onchange = () => { state.model = els.modelSelect.value; };
+
+  const applyTheme = (theme, persist = true) => {
+    const isDark = theme === "dark";
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    if (els.themeToggleBtn) {
+      els.themeToggleBtn.textContent = isDark ? "☀️" : "🌙";
+      els.themeToggleBtn.title = isDark ? "تغییر به حالت روشن (Light Mode)" : "تغییر به حالت تاریک (Dark Mode)";
+    }
+    if (persist) {
+      try { localStorage.setItem("smartbook_theme", isDark ? "dark" : "light"); } catch (_) {}
+    }
+  };
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem("smartbook_theme") || "light"; } catch (_) {}
+  applyTheme(savedTheme, false);
+  if (els.themeToggleBtn) {
+    els.themeToggleBtn.onclick = () => {
+      const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(cur === "dark" ? "light" : "dark", true);
+    };
+  }
 
   // Global Search + FTS/Semantic Switch
   els.searchModeBtn.onclick = () => {

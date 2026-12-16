@@ -220,6 +220,18 @@ def run_all() -> None:
             assert sess_st == 200
             font_ok = page.evaluate("() => document.fonts.ready.then(() => document.fonts.check('14px Vazirmatn'))")
             assert font_ok, "Vazirmatn font failed to load!"
+            # Verify Dark Mode toggle + localStorage persistence
+            assert page.locator("#themeToggleBtn").is_visible()
+            page.locator("#themeToggleBtn").click()
+            assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
+            assert page.evaluate("() => localStorage.getItem('smartbook_theme')") == "dark"
+            dark_bg = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+            assert dark_bg == "rgb(11, 17, 32)", f"Unexpected dark background: {dark_bg}"
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector(".book-card")
+            assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
+            page.locator("#themeToggleBtn").click()
+            assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light"
             card_cnt = page.locator(".book-card").count()
             assert card_cnt >= 2, f"Expected >=2 book cards, got {card_cnt}"
             page.screenshot(path=str(BASE / "preview_lib.png"))
