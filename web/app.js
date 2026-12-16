@@ -1688,7 +1688,7 @@ async function init() {
     const isDark = theme === "dark";
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
     if (els.themeToggleBtn) {
-      els.themeToggleBtn.textContent = isDark ? "☀️" : "🌙";
+      els.themeToggleBtn.textContent = isDark ? "☀️ روز" : "🌙 شب";
       els.themeToggleBtn.title = isDark ? "تغییر به حالت روشن (Light Mode)" : "تغییر به حالت تاریک (Dark Mode)";
     }
     if (persist) {

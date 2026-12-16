@@ -52,11 +52,11 @@ body {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
-  padding: 0 16px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-shrink: 0;
   z-index: 40;
 }
@@ -87,7 +87,7 @@ body {
   cursor: pointer;
 }
 
-.topbar-center { flex: 1; max-width: 380px; min-width: 180px; }
+.topbar-center { flex: 1; max-width: 360px; min-width: 130px; }
 .search-wrap { position: relative; }
 .search-box {
   display: flex;
@@ -136,7 +136,7 @@ body {
 .search-hit-snip { color: #334155; font-family: var(--en-serif); line-height: 1.45; }
 .search-hit-snip mark { background: #fef08a; padding: 0 3px; border-radius: 3px; }
 
-.topbar-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .icon-btn {
   background: var(--surface-muted); border: 1px solid var(--border); border-radius: 9px;
   width: 34px; height: 34px; cursor: pointer; font-size: 14px; color: var(--text);
@@ -146,10 +146,11 @@ body {
 
 .pill-btn, .model-select {
   background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px;
-  padding: 6px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
+  padding: 6px 9px; font-size: 12px; font-weight: 500; cursor: pointer;
   display: inline-flex; align-items: center; gap: 5px; color: var(--text);
-  font-family: var(--fa-font); box-shadow: var(--shadow-sm); transition: all 0.15s ease;
+  font-family: var(--fa-font); box-shadow: var(--shadow-sm); transition: all 0.15s ease; white-space: nowrap;
 }
+.model-select { max-width: 112px; }
 .pill-btn:hover, .model-select:hover { background: #f1f5f9; border-color: var(--border-strong); }
 .lib-back-btn { background: #eff6ff; color: var(--accent); border-color: rgba(37,99,235,0.25); font-weight: 700; }
 

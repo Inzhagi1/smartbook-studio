@@ -852,6 +852,13 @@ class StudioHandler(SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         pass
 
+    def end_headers(self) -> None:
+        path_low = urllib.parse.urlparse(getattr(self, "path", "") or "").path.lower()
+        if path_low in ("", "/") or path_low.endswith((".html", ".js", ".css")):
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+        super().end_headers()
+
     def _send_json(self, obj: object, status: int = 200) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
