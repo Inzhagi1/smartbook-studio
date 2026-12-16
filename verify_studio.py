@@ -247,11 +247,12 @@ def run_all() -> None:
             page.wait_for_selector("#chatMessages .empty-hint, #chatMessages .memory-divider")
             assert page.locator("#loadChapterHistoryBtn").is_visible()
 
-            # Verify Reply Popover in AI Drawer works cleanly
+            # Verify Reply Popover & Telegram-style click-to-jump reply quote
             page.evaluate("""() => {
                 const box = document.getElementById('chatMessages');
                 const b = document.createElement('div');
                 b.className = 'msg-bubble msg-ai';
+                b.dataset.msgId = 'ai_test_target';
                 b.innerHTML = '<div class="ai-ans-body"><p id="studioAiP">جایگزینی نوکلئوفیلی دو مولکولی با حمله از پشت انجام می‌شود.</p></div>';
                 box.appendChild(b);
                 const r = document.createRange();
@@ -265,6 +266,17 @@ def run_all() -> None:
             assert not page.locator("#replyPopover").evaluate("e => e.classList.contains('hidden')")
             page.locator("#replyQuoteBtn").click()
             assert not page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
+            # Test building a user bubble with reply quote & jumping back to target AI bubble
+            page.evaluate("""() => {
+                const box = document.getElementById('chatMessages');
+                const ub = document.createElement('div');
+                ub.className = 'msg-bubble msg-user';
+                ub.appendChild(buildUserBubbleContent('چرا؟', state.replyQuote, state.replyTargetMsgId));
+                box.appendChild(ub);
+            }""")
+            page.locator("#chatMessages .user-reply-quote").last.click()
+            page.wait_for_timeout(120)
+            assert page.locator(".msg-ai[data-msg-id='ai_test_target']").evaluate("e => e.classList.contains('reply-target-flash')")
             page.locator("#clearReplyBtn").click()
             assert page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
 

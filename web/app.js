@@ -22,7 +22,9 @@ const state = {
   activeSelection: null,
   pendingSelection: null,
   replyQuote: "",
+  replyTargetMsgId: "",
   pendingReplyText: "",
+  pendingReplyMsgId: "",
   lastInteractionId: "",
   lastUsedModel: "",
   memorySnap: { profile: {}, memories: [], memory_count: 0, quota_status: [] },
@@ -562,7 +564,7 @@ function showLibraryView() {
   els.chapterSelect.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Academic Library";
+  els.brandSub.textContent = "Zotero + AI Library · v1.5.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -981,10 +983,47 @@ async function refreshBookNotesAndHighlights() {
 /* =========================================================
    AI TUTOR + QUOTE-REPLY + CROSS-BOOK REFS + SHARED MEMORY
    ========================================================= */
-function setReplyQuote(text) {
+let _aiMsgSeq = 0;
+
+function scrollToReplyTarget(targetMsgId, quoteText) {
+  let targetEl = targetMsgId
+    ? els.chatMessages.querySelector(`.msg-ai[data-msg-id="${CSS.escape(targetMsgId)}"]`)
+    : null;
+  if (!targetEl && quoteText) {
+    const cleanQ = String(quoteText).replace(/\s+/g, " ").trim();
+    const probe = cleanQ.slice(0, Math.min(48, cleanQ.length));
+    const bubbles = Array.from(els.chatMessages.querySelectorAll(".msg-ai"));
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const bodyTxt = (bubbles[i].querySelector(".ai-ans-body")?.textContent || "").replace(/\s+/g, " ").trim();
+      if (probe && bodyTxt.includes(probe)) {
+        targetEl = bubbles[i];
+        break;
+      }
+    }
+    if (!targetEl && cleanQ.length > 18) {
+      const midProbe = cleanQ.slice(Math.floor(cleanQ.length / 3), Math.floor(cleanQ.length / 3) + 28);
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const bodyTxt = (bubbles[i].querySelector(".ai-ans-body")?.textContent || "").replace(/\s+/g, " ").trim();
+        if (midProbe && bodyTxt.includes(midProbe)) {
+          targetEl = bubbles[i];
+          break;
+        }
+      }
+    }
+  }
+  if (!targetEl) return;
+  targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  targetEl.classList.remove("reply-target-flash");
+  void targetEl.offsetWidth;
+  targetEl.classList.add("reply-target-flash");
+  setTimeout(() => targetEl.classList.remove("reply-target-flash"), 1800);
+}
+
+function setReplyQuote(text, targetMsgId = "") {
   const clean = String(text || "").trim().replace(/\s+/g, " ").slice(0, 750);
   if (!clean) return;
   state.replyQuote = clean;
+  state.replyTargetMsgId = targetMsgId || "";
   els.replyBannerText.textContent = clean.length > 180 ? clean.slice(0, 180) + "..." : clean;
   els.replyBanner.classList.remove("hidden");
   els.questionInput.placeholder = "سؤال خود را درباره این قسمت از جواب هوش مصنوعی بنویسید...";
@@ -993,18 +1032,21 @@ function setReplyQuote(text) {
 
 function clearReplyQuote() {
   state.replyQuote = "";
+  state.replyTargetMsgId = "";
   els.replyBannerText.textContent = "";
   els.replyBanner.classList.add("hidden");
   els.questionInput.placeholder = "سؤالتان درباره متن انتخاب‌شده را بنویسید...";
 }
 
-function buildUserBubbleContent(displayQ, replyQuoteText) {
+function buildUserBubbleContent(displayQ, replyQuoteText, replyTargetMsgId = "") {
   const frag = document.createDocumentFragment();
   if (replyQuoteText) {
     const qBox = document.createElement("div");
     qBox.className = "user-reply-quote";
+    qBox.title = "کلیک کنید تا به پیام اصلی هوش مصنوعی برگردید";
     const snippet = replyQuoteText.length > 170 ? replyQuoteText.slice(0, 170) + "..." : replyQuoteText;
-    qBox.innerHTML = `<div class="user-reply-quote-lbl">↩️ ریپلای به پاسخ هوش مصنوعی</div><div>${escHtml(snippet)}</div>`;
+    qBox.innerHTML = `<div class="user-reply-quote-lbl"><span>↩️ ریپلای به پاسخ هوش مصنوعی</span><span>↗ مشاهده</span></div><div>${escHtml(snippet)}</div>`;
+    qBox.onclick = () => scrollToReplyTarget(replyTargetMsgId, replyQuoteText);
     frag.appendChild(qBox);
   }
   const qTxt = document.createElement("div");
@@ -1029,7 +1071,9 @@ function appendRestoredMessages(historyItems, dividerLabel = "") {
     els.chatMessages.appendChild(uBubble);
 
     const aBubble = document.createElement("div");
+    const aMsgId = h.id ? `ai_${h.id}` : `ai_${++_aiMsgSeq}`;
     aBubble.className = `msg-bubble msg-ai ${state.lang === "en" ? "ltr-ans" : ""}`;
+    aBubble.dataset.msgId = aMsgId;
     aBubble.innerHTML =
       `<div class="ai-meta-bar" dir="rtl"><span class="meta-pill">🤖 ${escHtml(h.model || "Gemini")}</span><span>${escHtml(h.date || "")}</span></div>` +
       `<div class="ai-ans-body">${renderMarkdownWithMath(h.answer || "")}</div>`;
@@ -1041,7 +1085,7 @@ function appendRestoredMessages(historyItems, dividerLabel = "") {
     const rReply = document.createElement("button");
     rReply.className = "mini-btn";
     rReply.textContent = "↩️ ریپلای";
-    rReply.onclick = () => setReplyQuote(h.answer || "");
+    rReply.onclick = () => setReplyQuote(h.answer || "", aMsgId);
     rActions.appendChild(rReply);
 
     const rCopy = document.createElement("button");
@@ -1186,6 +1230,7 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
   if (!state.activeSelection && !state.replyQuote && !replyQuoteOverride) return;
 
   const activeReplyQuote = replyQuoteOverride !== null ? replyQuoteOverride : state.replyQuote;
+  const activeReplyTargetId = replyQuoteOverride === null ? state.replyTargetMsgId : "";
   if (replyQuoteOverride === null && state.replyQuote) clearReplyQuote();
 
   const modeLabels = {
@@ -1198,11 +1243,13 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
 
   const userBubble = document.createElement("div");
   userBubble.className = "msg-bubble msg-user";
-  userBubble.appendChild(buildUserBubbleContent(displayQ, activeReplyQuote));
+  userBubble.appendChild(buildUserBubbleContent(displayQ, activeReplyQuote, activeReplyTargetId));
   els.chatMessages.appendChild(userBubble);
 
   const loadingBubble = document.createElement("div");
+  const liveMsgId = `ai_${++_aiMsgSeq}`;
   loadingBubble.className = "msg-bubble msg-ai";
+  loadingBubble.dataset.msgId = liveMsgId;
   loadingBubble.textContent = "در حال تحلیل با هوش مصنوعی...";
   els.chatMessages.appendChild(loadingBubble);
   els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
@@ -1278,7 +1325,7 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
     const replyBtn = document.createElement("button");
     replyBtn.className = "mini-btn";
     replyBtn.textContent = "↩️ ریپلای";
-    replyBtn.onclick = () => setReplyQuote(answer);
+    replyBtn.onclick = () => setReplyQuote(answer, loadingBubble.dataset.msgId || liveMsgId);
 
     const saveBtn = document.createElement("button");
     saveBtn.className = "mini-btn";
@@ -1575,6 +1622,7 @@ function handleChatSelection() {
   if (!ansBody || !els.chatMessages.contains(ansBody)) { els.replyPopover.classList.add("hidden"); return; }
 
   state.pendingReplyText = text.slice(0, 750);
+  state.pendingReplyMsgId = ansBody.closest(".msg-ai")?.dataset.msgId || "";
   const rect = range.getBoundingClientRect();
   const pop = els.replyPopover;
   pop.classList.remove("hidden");
@@ -1910,10 +1958,17 @@ async function init() {
   els.replyQuoteBtn.addEventListener("mousedown", (e) => e.preventDefault());
   els.replyQuoteBtn.onclick = () => {
     const picked = state.pendingReplyText;
+    const targetId = state.pendingReplyMsgId;
     els.replyPopover.classList.add("hidden");
-    if (picked) { setReplyQuote(picked); window.getSelection()?.removeAllRanges(); }
+    if (picked) { setReplyQuote(picked, targetId); window.getSelection()?.removeAllRanges(); }
   };
   els.clearReplyBtn.onclick = clearReplyQuote;
+  const replyBannerBody = els.replyBanner.querySelector(".reply-banner-body");
+  if (replyBannerBody) {
+    replyBannerBody.style.cursor = "pointer";
+    replyBannerBody.title = "پرش به پیام مرجع";
+    replyBannerBody.onclick = () => scrollToReplyTarget(state.replyTargetMsgId, state.replyQuote);
+  }
 
   els.askForm.onsubmit = (e) => {
     e.preventDefault();
