@@ -277,6 +277,23 @@ def run_all() -> None:
             page.locator("#chatMessages .user-reply-quote").last.click()
             page.wait_for_timeout(120)
             assert page.locator(".msg-ai[data-msg-id='ai_test_target']").evaluate("e => e.classList.contains('reply-target-flash')")
+            # Also verify fallback jump when quote contains duplicated legacy KaTeX MathML chars
+            page.evaluate("""() => {
+                const box = document.getElementById('chatMessages');
+                const ai = document.createElement('div');
+                ai.className = 'msg-bubble msg-ai';
+                ai.dataset.msgId = 'ai_legacy_katex';
+                ai.innerHTML = '<div class="ai-ans-body">' + renderMarkdownWithMath('الکترون‌های پیوند $C-H_a$ را کمی به سمت خود «قطبی» (Polarize) می‌کند.') + '</div>';
+                applyKatex(ai.querySelector('.ai-ans-body'));
+                box.appendChild(ai);
+                const ub = document.createElement('div');
+                ub.className = 'msg-bubble msg-user';
+                ub.appendChild(buildUserBubbleContent('چرا؟', 'الکترون‌های پیوند 𝐶 − 𝐻 𝑎 C−H a \\u200b را کمی به سمت خود «قطبی» (Polarize) می‌کند.', ''));
+                box.appendChild(ub);
+            }""")
+            page.locator("#chatMessages .user-reply-quote").last.click()
+            page.wait_for_timeout(120)
+            assert page.locator(".msg-ai[data-msg-id='ai_legacy_katex']").evaluate("e => e.classList.contains('reply-target-flash')")
             page.locator("#clearReplyBtn").click()
             assert page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
 

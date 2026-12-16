@@ -564,7 +564,7 @@ function showLibraryView() {
   els.chapterSelect.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.5.0";
+  els.brandSub.textContent = "Zotero + AI Library · v1.5.1";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -985,38 +985,87 @@ async function refreshBookNotesAndHighlights() {
    ========================================================= */
 let _aiMsgSeq = 0;
 
-function scrollToReplyTarget(targetMsgId, quoteText) {
+function _cleanReadableText(el) {
+  if (!el) return "";
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll(".katex-mathml, annotation").forEach((n) => n.remove());
+  return (clone.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function _normMatchKey(str) {
+  return String(str || "")
+    .replace(/[\u200b\u200c\u200f\s.,:;!?؟«»()\[\]{}<>`"'*_~\\$+\-=]+/g, "")
+    .toLowerCase();
+}
+
+function scrollToReplyTarget(targetMsgId, quoteText, sourceEl = null) {
   let targetEl = targetMsgId
     ? els.chatMessages.querySelector(`.msg-ai[data-msg-id="${CSS.escape(targetMsgId)}"]`)
     : null;
+
   if (!targetEl && quoteText) {
     const cleanQ = String(quoteText).replace(/\s+/g, " ").trim();
-    const probe = cleanQ.slice(0, Math.min(48, cleanQ.length));
-    const bubbles = Array.from(els.chatMessages.querySelectorAll(".msg-ai"));
-    for (let i = bubbles.length - 1; i >= 0; i--) {
-      const bodyTxt = (bubbles[i].querySelector(".ai-ans-body")?.textContent || "").replace(/\s+/g, " ").trim();
-      if (probe && bodyTxt.includes(probe)) {
-        targetEl = bubbles[i];
+    const allMsgs = Array.from(els.chatMessages.children);
+    const srcBubble = sourceEl ? sourceEl.closest(".msg-bubble") : null;
+    const srcIdx = srcBubble ? allMsgs.indexOf(srcBubble) : allMsgs.length;
+    // Prefer AI bubbles appearing BEFORE the clicked reply bubble; fallback to all AI bubbles
+    const precedingAi = allMsgs.slice(0, srcIdx > 0 ? srcIdx : allMsgs.length).filter((el) => el.classList.contains("msg-ai"));
+    const candidates = precedingAi.length ? precedingAi : Array.from(els.chatMessages.querySelectorAll(".msg-ai"));
+
+    const rawBodies = candidates.map((b) => {
+      const bodyEl = b.querySelector(".ai-ans-body");
+      const visibleTxt = _cleanReadableText(bodyEl);
+      const rawTxt = (bodyEl?.textContent || "").replace(/\s+/g, " ").trim();
+      return { el: b, visibleTxt, rawTxt, key: _normMatchKey(visibleTxt) + "|" + _normMatchKey(rawTxt) };
+    });
+
+    // 1. Direct normalized substring check
+    const qKey = _normMatchKey(cleanQ);
+    for (let i = rawBodies.length - 1; i >= 0; i--) {
+      if (qKey.length >= 8 && rawBodies[i].key.includes(qKey.slice(0, 32))) {
+        targetEl = rawBodies[i].el;
         break;
       }
     }
-    if (!targetEl && cleanQ.length > 18) {
-      const midProbe = cleanQ.slice(Math.floor(cleanQ.length / 3), Math.floor(cleanQ.length / 3) + 28);
-      for (let i = bubbles.length - 1; i >= 0; i--) {
-        const bodyTxt = (bubbles[i].querySelector(".ai-ans-body")?.textContent || "").replace(/\s+/g, " ").trim();
-        if (midProbe && bodyTxt.includes(midProbe)) {
-          targetEl = bubbles[i];
-          break;
+
+    // 2. Robust multi-word overlap (handles quotes containing old duplicated KaTeX symbols like "C-Ha C - H a")
+    if (!targetEl) {
+      const tokens = Array.from(new Set(
+        cleanQ.split(/\s+/).map((w) => w.replace(/[«»().,:;!?؟"']/g, "")).filter((w) => w.length >= 2)
+      ));
+      const faTokens = tokens.filter((w) => /[\u0600-\u06FF]/.test(w));
+      const checkTokens = faTokens.length >= 2 ? faTokens : tokens;
+      let bestScore = 0;
+      for (let i = rawBodies.length - 1; i >= 0; i--) {
+        const hay = rawBodies[i].visibleTxt + " " + rawBodies[i].rawTxt;
+        let hit = 0;
+        for (const tk of checkTokens) {
+          if (hay.includes(tk)) hit += 1;
+        }
+        const ratio = checkTokens.length ? hit / checkTokens.length : 0;
+        if (hit >= 2 && ratio >= 0.45 && ratio > bestScore) {
+          bestScore = ratio;
+          targetEl = rawBodies[i].el;
         }
       }
     }
   }
+
   if (!targetEl) return;
+
+  // Scroll #chatMessages container directly (more reliable than scrollIntoView inside nested flex)
+  const container = els.chatMessages;
+  const targetTop = Math.max(0, targetEl.offsetTop - container.offsetTop - Math.max(24, (container.clientHeight - targetEl.offsetHeight) / 2));
+  try {
+    container.scrollTo({ top: targetTop, behavior: "smooth" });
+  } catch (_) {
+    container.scrollTop = targetTop;
+  }
   targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
   targetEl.classList.remove("reply-target-flash");
   void targetEl.offsetWidth;
   targetEl.classList.add("reply-target-flash");
-  setTimeout(() => targetEl.classList.remove("reply-target-flash"), 1800);
+  setTimeout(() => targetEl.classList.remove("reply-target-flash"), 1900);
 }
 
 function setReplyQuote(text, targetMsgId = "") {
@@ -1046,7 +1095,10 @@ function buildUserBubbleContent(displayQ, replyQuoteText, replyTargetMsgId = "")
     qBox.title = "کلیک کنید تا به پیام اصلی هوش مصنوعی برگردید";
     const snippet = replyQuoteText.length > 170 ? replyQuoteText.slice(0, 170) + "..." : replyQuoteText;
     qBox.innerHTML = `<div class="user-reply-quote-lbl"><span>↩️ ریپلای به پاسخ هوش مصنوعی</span><span>↗ مشاهده</span></div><div>${escHtml(snippet)}</div>`;
-    qBox.onclick = () => scrollToReplyTarget(replyTargetMsgId, replyQuoteText);
+    qBox.onclick = (e) => {
+      e.stopPropagation();
+      scrollToReplyTarget(replyTargetMsgId, replyQuoteText, qBox);
+    };
     frag.appendChild(qBox);
   }
   const qTxt = document.createElement("div");
@@ -1121,7 +1173,7 @@ async function loadBookChatHistory(bookId, chapterId = "", force = false) {
     state.memorySnap = data;
     const all = Array.isArray(data.memories) ? data.memories : [];
     const chItems = all.filter((m) => m.book_id === bookId && (!chapterId || m.chapter_id === chapterId));
-    const list = (chItems.length ? chItems : all.filter((m) => m.book_id === bookId)).slice(0, 15).reverse();
+    const list = (chItems.length ? chItems : all.filter((m) => m.book_id === bookId)).slice(0, 35).reverse();
     if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
     if (!force && els.chatMessages.children.length) return;
     els.chatMessages.innerHTML = "";
