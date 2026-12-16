@@ -236,10 +236,16 @@ def run_all() -> None:
             assert card_cnt >= 2, f"Expected >=2 book cards, got {card_cnt}"
             page.screenshot(path=str(BASE / "preview_lib.png"))
 
-            # Open Carey & Sundberg Reader
+            # Open Carey & Sundberg Reader & test Refresh position restore
             page.locator('.book-card[data-book-id="carey_sundberg_part_a"] .card-open-btn').click()
             page.wait_for_selector("#ch04_b_0004")
             page.wait_for_timeout(300)
+            assert page.locator("#refreshAppBtn").is_visible()
+            page.locator("#refreshAppBtn").click()
+            page.wait_for_selector("#ch04_b_0004")
+            page.wait_for_selector("#chatHistoryBar:not(.hidden)")
+            page.wait_for_selector("#chatMessages .empty-hint, #chatMessages .memory-divider")
+            assert page.locator("#loadChapterHistoryBtn").is_visible()
 
             # Verify Reply Popover in AI Drawer works cleanly
             page.evaluate("""() => {
@@ -259,21 +265,26 @@ def run_all() -> None:
             assert not page.locator("#replyPopover").evaluate("e => e.classList.contains('hidden')")
             page.locator("#replyQuoteBtn").click()
             assert not page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
+            page.locator("#clearReplyBtn").click()
+            assert page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
 
-            # Verify Image & Table Zoom Lightbox opens, zooms in/out, shows Voice button, and closes cleanly
+            # Verify Image & Table Zoom Lightbox opens, attaches to AI chat without auto-sending, and shows Voice button
             if page.locator(".blk-graphic img").count() > 0:
                 assert page.locator(".blk-graphic .graphic-voice-btn").first.is_visible()
+                assert page.locator(".blk-graphic .graphic-attach-btn").first.is_visible()
                 page.locator(".blk-graphic img").first.click()
                 page.wait_for_selector("#imgLightbox:not(.hidden)")
                 assert page.locator("#lbVoiceBtn").is_visible()
+                assert page.locator("#lbAttachChatBtn").is_visible()
                 assert page.locator("#lbZoomPct").inner_text().strip() == "100%"
                 page.locator("#lbZoomInBtn").click()
                 assert page.locator("#lbZoomPct").inner_text().strip() == "135%"
-                page.locator("#lbCloseBtn").click()
+                page.locator("#lbAttachChatBtn").click()
                 assert page.locator("#imgLightbox").evaluate("e => e.classList.contains('hidden')")
+                page.wait_for_selector("#contextPreview .attach-ready-note")
+                assert page.locator("#contextPreview .quote-img").is_visible()
 
             page.screenshot(path=str(BASE / "preview_reader.png"))
-            page.locator("#clearReplyBtn").click()
 
             # Back to library & test native file picker <input type="file"> upload + ISBN fields
             page.locator("#backToLibBtn").click()

@@ -48,6 +48,7 @@ const els = {
   langLabel: document.getElementById("langLabel"),
   modelSelect: document.getElementById("modelSelect"),
   settingsBtn: document.getElementById("settingsBtn"),
+  refreshAppBtn: document.getElementById("refreshAppBtn"),
   themeToggleBtn: document.getElementById("themeToggleBtn"),
   keyDot: document.getElementById("keyDot"),
 
@@ -115,6 +116,9 @@ const els = {
   memoryPanel: document.getElementById("memoryPanel"),
   contextPreview: document.getElementById("contextPreview"),
   crossRefBox: document.getElementById("crossRefBox"),
+  chatHistoryBar: document.getElementById("chatHistoryBar"),
+  loadChapterHistoryBtn: document.getElementById("loadChapterHistoryBtn"),
+  clearChatViewBtn: document.getElementById("clearChatViewBtn"),
   chatMessages: document.getElementById("chatMessages"),
   askForm: document.getElementById("askForm"),
   replyBanner: document.getElementById("replyBanner"),
@@ -173,6 +177,7 @@ const els = {
   lbFitBtn: document.getElementById("lbFitBtn"),
   lbActualBtn: document.getElementById("lbActualBtn"),
   lbAskAiBtn: document.getElementById("lbAskAiBtn"),
+  lbAttachChatBtn: document.getElementById("lbAttachChatBtn"),
   lbVoiceBtn: document.getElementById("lbVoiceBtn"),
   lbCloseBtn: document.getElementById("lbCloseBtn"),
   lightboxStage: document.getElementById("lightboxStage"),
@@ -534,8 +539,22 @@ function renderInspector() {
   }
 }
 
+function _saveResumeState() {
+  try {
+    localStorage.setItem("smartbook_resume_state", JSON.stringify({
+      view: state.view,
+      bookId: state.activeBook?.id || "",
+      chapterId: state.activeChapterId || "",
+      scrollTop: Math.round(els.readerScroll?.scrollTop || 0),
+      selectedBookId: state.selectedBookId || "",
+      ts: Date.now(),
+    }));
+  } catch (_) {}
+}
+
 function showLibraryView() {
   state.view = "library";
+  _saveResumeState();
   els.libraryView.classList.remove("hidden");
   els.readerView.classList.add("hidden");
   els.backToLibBtn.classList.add("hidden");
@@ -646,6 +665,9 @@ async function loadChapter(chapterId, scrollToTop = true) {
 
   renderActiveChapter();
   if (scrollToTop) els.readerScroll.scrollTop = 0;
+  _saveResumeState();
+  if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
+  loadBookChatHistory(state.activeBook.id, meta.id);
 
   // Save reading progress gently in DB
   fetch("/api/books/update", {
@@ -712,8 +734,26 @@ function renderActiveChapter() {
           selectedText: "",
           contextText: figureCtxText,
           imagePath: b.img,
-        });
+        }, { keepChat: true });
         askGemini({ mode: "figure" });
+      };
+
+      const triggerAttachFigure = () => {
+        setActiveContext({
+          bookId: state.activeBook.id,
+          bookTitle: state.activeBook.title,
+          chapterId: state.activeChapterId,
+          chapterTitle: state.activeChapterTitle,
+          blockId: b.id,
+          bookPage: b.book_page,
+          section: b.section,
+          selectedText: "",
+          contextText: figureCtxText,
+          imagePath: b.img,
+          awaitingQuestion: true,
+        }, { keepChat: true });
+        els.questionInput.placeholder = "سؤال جزئی خودتان را دربارهٔ این تصویر بنویسید...";
+        els.questionInput.focus();
       };
 
       const triggerVoiceFigure = () => {
@@ -728,7 +768,7 @@ function renderActiveChapter() {
           selectedText: "",
           contextText: figureCtxText,
           imagePath: b.img,
-        });
+        }, { keepChat: true });
         openLiveVoiceModal({
           autoStart: true,
           discussImageCtx: {
@@ -747,7 +787,7 @@ function renderActiveChapter() {
         });
       };
 
-      img.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure);
+      img.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure, triggerAttachFigure);
 
       const actRow = document.createElement("div");
       actRow.className = "blk-graphic-actions";
@@ -755,21 +795,27 @@ function renderActiveChapter() {
       const zoomBtn = document.createElement("button");
       zoomBtn.className = "graphic-zoom-btn";
       zoomBtn.textContent = "🔍 بزرگنمایی";
-      zoomBtn.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure);
+      zoomBtn.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure, triggerAttachFigure);
+
+      const attachBtn = document.createElement("button");
+      attachBtn.className = "graphic-attach-btn";
+      attachBtn.textContent = "📎 پرسش از این تصویر";
+      attachBtn.onclick = triggerAttachFigure;
 
       const btn = document.createElement("button");
       btn.className = "graphic-ask-btn";
       btn.textContent = b.kind === "table"
-        ? "✨ تحلیل داده‌های این جدول با هوش مصنوعی"
-        : "✨ تحلیل این شکل / طرحواره با هوش مصنوعی";
+        ? "✨ تحلیل کامل جدول"
+        : "✨ تحلیل کامل شکل";
       btn.onclick = triggerAskFigure;
 
       const voiceBtn = document.createElement("button");
       voiceBtn.className = "graphic-voice-btn";
-      voiceBtn.textContent = "🎙️ بحث در ندای کتاب";
+      voiceBtn.textContent = "🎙️ ندای کتاب";
       voiceBtn.onclick = triggerVoiceFigure;
 
       actRow.appendChild(zoomBtn);
+      actRow.appendChild(attachBtn);
       actRow.appendChild(btn);
       actRow.appendChild(voiceBtn);
       el.appendChild(img);
@@ -967,17 +1013,19 @@ function buildUserBubbleContent(displayQ, replyQuoteText) {
   return frag;
 }
 
-function appendRestoredMessages(historyItems) {
+function appendRestoredMessages(historyItems, dividerLabel = "") {
   if (!Array.isArray(historyItems) || !historyItems.length) return;
+  if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
   const div = document.createElement("div");
   div.className = "memory-divider";
-  div.textContent = `🧠 ${historyItems.length} گفتگوی قبلی درباره این بخش بازیابی شد`;
+  div.textContent = dividerLabel || `🧠 ${historyItems.length} گفتگوی قبلی بازیابی شد`;
   els.chatMessages.appendChild(div);
 
   for (const h of historyItems) {
     const uBubble = document.createElement("div");
     uBubble.className = "msg-bubble msg-user";
-    uBubble.appendChild(buildUserBubbleContent(h.question || "سؤال قبلی", h.reply_to_quote || ""));
+    const metaTag = h.book_page ? `[ص ${h.book_page}] ` : "";
+    uBubble.appendChild(buildUserBubbleContent(metaTag + (h.question || "سؤال قبلی"), h.reply_to_quote || ""));
     els.chatMessages.appendChild(uBubble);
 
     const aBubble = document.createElement("div");
@@ -995,10 +1043,57 @@ function appendRestoredMessages(historyItems) {
     rReply.textContent = "↩️ ریپلای";
     rReply.onclick = () => setReplyQuote(h.answer || "");
     rActions.appendChild(rReply);
+
+    const rCopy = document.createElement("button");
+    rCopy.className = "mini-btn";
+    rCopy.textContent = "📋 کپی";
+    rCopy.onclick = () => {
+      navigator.clipboard.writeText(h.answer || "");
+      rCopy.textContent = "✓ کپی شد";
+      setTimeout(() => { rCopy.textContent = "📋 کپی"; }, 1200);
+    };
+    rActions.appendChild(rCopy);
+
+    if (h.block_id) {
+      const rJump = document.createElement("button");
+      rJump.className = "mini-btn";
+      rJump.textContent = "↗ نمایش در متن";
+      rJump.onclick = () => jumpToBlock(h.book_id || state.activeBook?.id, h.chapter_id || state.activeChapterId, h.block_id);
+      rActions.appendChild(rJump);
+    }
+
     aBubble.appendChild(rActions);
     els.chatMessages.appendChild(aBubble);
   }
   els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+async function loadBookChatHistory(bookId, chapterId = "", force = false) {
+  if (!bookId) return;
+  try {
+    const res = await fetch("/api/memory");
+    const data = await res.json();
+    if (!force && els.chatMessages.children.length) return;
+    state.memorySnap = data;
+    const all = Array.isArray(data.memories) ? data.memories : [];
+    const chItems = all.filter((m) => m.book_id === bookId && (!chapterId || m.chapter_id === chapterId));
+    const list = (chItems.length ? chItems : all.filter((m) => m.book_id === bookId)).slice(0, 15).reverse();
+    if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
+    if (!force && els.chatMessages.children.length) return;
+    els.chatMessages.innerHTML = "";
+    if (!list.length) {
+      const note = document.createElement("div");
+      note.className = "empty-hint";
+      note.style.textAlign = "center";
+      note.textContent = "هنوز گفتگویی برای این فصل ثبت نشده است.";
+      els.chatMessages.appendChild(note);
+      return;
+    }
+    const label = chItems.length
+      ? `📜 ${list.length} چت قبلی در این فصل (مرتبط و ماندگار)`
+      : `📜 ${list.length} چت قبلی در این کتاب`;
+    appendRestoredMessages(list, label);
+  } catch (_) {}
 }
 
 function renderCrossRefs(refs) {
@@ -1018,18 +1113,23 @@ function renderCrossRefs(refs) {
   }
 }
 
-async function setActiveContext(ctx) {
+async function setActiveContext(ctx, opts = {}) {
   state.activeSelection = ctx;
   state.lastInteractionId = "";
   state.lastUsedModel = "";
   clearReplyQuote();
-  els.chatMessages.innerHTML = "";
+  const keepChat = opts.keepChat !== false;
+  if (!keepChat) els.chatMessages.innerHTML = "";
+  if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
   els.crossRefBox.classList.add("hidden");
   els.contextPreview.classList.remove("empty");
 
   let html = `<div class="quote-meta">${escHtml(ctx.chapterTitle)} · صفحه ${escHtml(ctx.bookPage)} · ${escHtml(ctx.section)}</div>`;
   if (ctx.imagePath) {
     html += `<img class="quote-img" src="/books/${encodeURIComponent(ctx.bookId)}/${escHtml(ctx.imagePath)}" alt="Scheme preview" />`;
+    if (ctx.awaitingQuestion) {
+      html += `<div class="attach-ready-note">📎 تصویر به چت پیوست شد — سؤال جزئی خودتان را پایین بنویسید</div>`;
+    }
   }
   if (ctx.selectedText) {
     html += `<div class="quote-chip">${escHtml(ctx.selectedText)}</div>`;
@@ -1048,7 +1148,7 @@ async function setActiveContext(ctx) {
       .then((d) => renderCrossRefs(d.refs || []))
       .catch(() => {});
   }
-  if (ctx.blockId) {
+  if (ctx.blockId && !els.chatMessages.children.length) {
     try {
       const res = await fetch(`/api/memory?book_id=${encodeURIComponent(ctx.bookId)}&block_id=${encodeURIComponent(ctx.blockId)}`);
       const data = await res.json();
@@ -1299,20 +1399,33 @@ function renderMemoryTab() {
     return;
   }
   els.memoryList.innerHTML = "";
-  for (const m of memories.slice(0, 30)) {
+  for (const m of memories.slice(0, 35)) {
     const card = document.createElement("div");
     card.className = "mem-card";
     card.innerHTML = `
       <div class="mem-card-head">
         <span>${escHtml(m.book_title || "کتاب")} · ص ${escHtml(m.book_page || "?")}</span>
         <div>
+          <button class="mini-btn mem-toggle-ans">👁️ جواب</button>
           <button class="mini-btn mem-jump">باز کردن</button>
           <button class="mini-btn mem-del">حذف</button>
         </div>
       </div>
       <div><strong>پرسش:</strong> ${escHtml(m.question || "")}</div>
+      <div class="mem-ans-box hidden">${renderMarkdownWithMath(m.answer || "")}</div>
       <div class="quota-role">🤖 ${escHtml(m.model || "")} · ${escHtml(m.date || "")}</div>
     `;
+    const ansBox = card.querySelector(".mem-ans-box");
+    const ansBtn = card.querySelector(".mem-toggle-ans");
+    ansBtn.onclick = () => {
+      const willShow = ansBox.classList.contains("hidden");
+      ansBox.classList.toggle("hidden", !willShow);
+      ansBtn.textContent = willShow ? "🔽 بستن جواب" : "👁️ جواب";
+      if (willShow && !ansBox.dataset.katexDone) {
+        applyKatex(ansBox);
+        ansBox.dataset.katexDone = "1";
+      }
+    };
     card.querySelector(".mem-jump").onclick = async () => {
       await openBook(m.book_id || "carey_sundberg_part_a", m.chapter_id, m.block_id);
       if (m.block_id) {
@@ -1548,6 +1661,44 @@ async function init() {
   await refreshStatus();
   await loadLibrary();
   await loadMemorySnapshot();
+
+  // Restore exact open book/chapter/scroll after a Refresh or app reopen
+  try {
+    const rawResume = localStorage.getItem("smartbook_resume_state");
+    if (rawResume) {
+      const r = JSON.parse(rawResume);
+      if (r && r.view === "reader" && r.bookId) {
+        await openBook(r.bookId, r.chapterId || "");
+        if (r.scrollTop && els.readerScroll) {
+          setTimeout(() => { els.readerScroll.scrollTop = Number(r.scrollTop) || 0; }, 120);
+        }
+      }
+    }
+  } catch (_) {}
+
+  let scrollSaveTimer = null;
+  if (els.readerScroll) {
+    els.readerScroll.addEventListener("scroll", () => {
+      clearTimeout(scrollSaveTimer);
+      scrollSaveTimer = setTimeout(_saveResumeState, 220);
+    });
+  }
+  if (els.refreshAppBtn) {
+    els.refreshAppBtn.onclick = () => {
+      _saveResumeState();
+      const u = new URL(window.location.href);
+      u.searchParams.set("v", String(Date.now()));
+      window.location.replace(u.toString());
+    };
+  }
+  if (els.loadChapterHistoryBtn) {
+    els.loadChapterHistoryBtn.onclick = () => {
+      if (state.activeBook) loadBookChatHistory(state.activeBook.id, state.activeChapterId, true);
+    };
+  }
+  if (els.clearChatViewBtn) {
+    els.clearChatViewBtn.onclick = () => { els.chatMessages.innerHTML = ""; };
+  }
 
   // Library sidebar filter events
   document.querySelectorAll(".lib-filter-btn[data-filter]").forEach((btn) => {
@@ -1965,7 +2116,22 @@ async function init() {
   els.openGlobalMemoryBtn.onclick = async () => {
     await loadMemorySnapshot();
     const { pHtml, qHtml } = buildProfileAndQuotaHtml(state.memorySnap);
-    els.globalMemContent.innerHTML = `<div class="mem-section">${pHtml}</div><div class="mem-section"><div class="quota-grid">${qHtml}</div></div>`;
+    const recentChats = (state.memorySnap.memories || []).slice(0, 15).map((m) => `
+      <div class="mem-card">
+        <div class="mem-card-head">
+          <span>${escHtml(m.book_title || "کتاب")} · ص ${escHtml(m.book_page || "?")}</span>
+          <span>${escHtml(m.date || "")}</span>
+        </div>
+        <div><strong>پرسش:</strong> ${escHtml(m.question || "")}</div>
+        <div class="mem-ans-box">${renderMarkdownWithMath(m.answer || "")}</div>
+        <div class="quota-role">🤖 ${escHtml(m.model || "")}</div>
+      </div>
+    `).join("") || `<div class="empty-hint">هنوز گفتگویی ثبت نشده است.</div>`;
+    els.globalMemContent.innerHTML =
+      `<div class="mem-section">${pHtml}</div>` +
+      `<div class="mem-section"><div class="mem-sec-head"><span>📜 چت‌های اخیر هوش مصنوعی</span></div><div class="memory-list">${recentChats}</div></div>` +
+      `<div class="mem-section"><div class="quota-grid">${qHtml}</div></div>`;
+    applyKatex(els.globalMemContent);
     els.globalMemModal.classList.remove("hidden");
   };
   els.closeGlobalMemBtn.onclick = () => els.globalMemModal.classList.add("hidden");
@@ -1992,7 +2158,7 @@ async function init() {
   bindLiveVoiceEvents();
 }
 
-const lbState = { zoom: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, moved: false, askFn: null, voiceFn: null };
+const lbState = { zoom: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, moved: false, askFn: null, voiceFn: null, attachFn: null };
 
 function applyLightboxTransform() {
   els.lightboxImg.style.transform = `translate(${lbState.tx}px, ${lbState.ty}px) scale(${lbState.zoom})`;
@@ -2008,12 +2174,14 @@ function setLightboxZoom(nextZoom, resetPan = false) {
   applyLightboxTransform();
 }
 
-function openImageLightbox(src, title, askFn = null, voiceFn = null) {
+function openImageLightbox(src, title, askFn = null, voiceFn = null, attachFn = null) {
   lbState.askFn = askFn;
   lbState.voiceFn = voiceFn;
+  lbState.attachFn = attachFn;
   els.lightboxImg.src = src;
   els.lightboxTitle.textContent = title || "بزرگنمایی تصویر";
   els.lbAskAiBtn.classList.toggle("hidden", typeof askFn !== "function");
+  if (els.lbAttachChatBtn) els.lbAttachChatBtn.classList.toggle("hidden", typeof attachFn !== "function");
   if (els.lbVoiceBtn) els.lbVoiceBtn.classList.toggle("hidden", typeof voiceFn !== "function");
   setLightboxZoom(1, true);
   els.imgLightbox.classList.remove("hidden");
@@ -2036,6 +2204,13 @@ function bindLightboxEvents() {
     closeImageLightbox();
     if (fn) fn();
   };
+  if (els.lbAttachChatBtn) {
+    els.lbAttachChatBtn.onclick = () => {
+      const fn = lbState.attachFn;
+      closeImageLightbox();
+      if (fn) fn();
+    };
+  }
   if (els.lbVoiceBtn) {
     els.lbVoiceBtn.onclick = () => {
       const fn = lbState.voiceFn;

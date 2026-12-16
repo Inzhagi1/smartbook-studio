@@ -9,7 +9,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script>try{if(localStorage.getItem("smartbook_theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(_){}</script>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- Unified Glass Topbar -->
@@ -43,6 +43,7 @@
     </div>
 
     <div class="topbar-right" dir="rtl">
+      <button id="refreshAppBtn" class="icon-btn" title="رفرش برنامه و دریافت تغییرات جدید (بدون گم‌شدن صفحهٔ کتاب)">🔄</button>
       <button id="themeToggleBtn" class="pill-btn theme-toggle-btn" title="تغییر به حالت تاریک (Dark Mode)">🌙 شب</button>
       <button id="liveVoiceTopBtn" class="pill-btn live-cta" title="ندای کتاب — گفتگوی صوتی زنده روی کتاب‌هایتان">
         <span class="live-btn-dot" id="liveTopDot"></span>
@@ -248,6 +249,10 @@
         </div>
 
         <div id="crossRefBox" class="crossref-box hidden"></div>
+        <div id="chatHistoryBar" class="chat-history-bar hidden">
+          <button id="loadChapterHistoryBtn" type="button" class="mini-btn">📜 بارگذاری چت‌های قبلی کتاب</button>
+          <button id="clearChatViewBtn" type="button" class="mini-btn" title="فقط صفحه چت فعلی را خلوت می‌کند (چت‌های ذخیره‌شده پاک نمی‌شوند)">🧹 خلوت کردن چت</button>
+        </div>
         <div id="chatMessages" class="chat-messages"></div>
 
         <form id="askForm" class="ask-form">
@@ -533,7 +538,8 @@
         <button id="lbZoomInBtn" type="button" class="lb-btn" title="بزرگ‌نمایی (+)">➕</button>
         <button id="lbFitBtn" type="button" class="lb-btn" title="تناسب با پنجره (0)">⊡ تناسب</button>
         <button id="lbActualBtn" type="button" class="lb-btn" title="بزرگ‌نمایی ۲ برابر">2x</button>
-        <button id="lbAskAiBtn" type="button" class="lb-btn lb-accent hidden">✨ تحلیل با هوش مصنوعی</button>
+        <button id="lbAttachChatBtn" type="button" class="lb-btn lb-attach hidden">📎 ارسال به چت AI</button>
+        <button id="lbAskAiBtn" type="button" class="lb-btn lb-accent hidden">✨ تحلیل کامل با AI</button>
         <button id="lbVoiceBtn" type="button" class="lb-btn lb-voice hidden">🎙️ ارسال به ندای کتاب</button>
         <button id="lbCloseBtn" type="button" class="lb-btn lb-close" title="بستن (Esc)">✕ بستن</button>
       </div>
@@ -544,6 +550,6 @@
     <div class="lightbox-hint">اسکرول ماوس: بزرگنمایی · کشیدن با ماوس: جابه‌جایی · دوبار کلیک: زوم سریع · Esc: بستن</div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
