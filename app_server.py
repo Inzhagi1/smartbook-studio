@@ -1384,15 +1384,41 @@ class StudioHandler(SimpleHTTPRequestHandler):
             if req_model.startswith("models/"):
                 req_model = req_model[7:]
             lang = str(payload.get("lang") or "fa")
+            book_id = str(payload.get("book_id") or "").strip()
             book_title = str(payload.get("book_title") or "").strip()
             chapter_title = str(payload.get("chapter_title") or "").strip()
             book_page = str(payload.get("book_page") or "").strip()
             section = str(payload.get("section") or "").strip()
             selected_text = str(payload.get("selected_text") or "").strip()
+            client_history = payload.get("history") if isinstance(payload.get("history"), list) else []
 
-            snap = MEMORY.public_snapshot(limit=0)
+            snap = MEMORY.public_snapshot(limit=30)
             profile = snap.get("profile") or {}
             profile_block = _format_profile_context(lang, profile)
+
+            # Build recent saved Q&A history (Text AI + previous Live Voice sessions) for continuity
+            all_mems = snap.get("memories") or []
+            matched_mems = [m for m in all_mems if book_id and m.get("book_id") == book_id]
+            chosen_mems = matched_mems[:10] if matched_mems else all_mems[:8]
+            saved_lines = []
+            for m in reversed(chosen_mems):
+                q_s = _trim_text(m.get("question") or "", 160)
+                a_s = _trim_text(m.get("answer") or "", 320)
+                pg_s = f"ص {m.get('book_page')} | " if m.get("book_page") else ""
+                md_s = f"{m.get('mode') or 'chat'}"
+                if q_s and a_s:
+                    saved_lines.append(f"- [{pg_s}{md_s}] کاربر: {q_s}\n  دستیار: {a_s}")
+            saved_history_block = "\n".join(saved_lines)
+
+            live_lines = []
+            for h in client_history[-14:]:
+                if not isinstance(h, dict):
+                    continue
+                role_lbl = "کاربر" if h.get("role") == "user" else "دستیار"
+                txt_h = _trim_text(str(h.get("text") or ""), 360)
+                if txt_h:
+                    live_lines.append(f"- {role_lbl}: {txt_h}")
+            live_history_block = "\n".join(live_lines)
             loc_parts = [p for p in (book_title, chapter_title, f"Page {book_page}" if book_page else "", section) if p]
             loc_str = " | ".join(loc_parts) or "SmartBook Studio Library"
             books_summary = _list_books_for_live()
@@ -1412,6 +1438,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     "- GREETINGS & SMALL TALK: If the user simply greets ('Hi', 'Hello') or chats casually, reply warmly and very briefly (1 short sentence) and WAIT. NEVER launch into explaining or summarizing the book unless asked.\n"
                     "- SHARP & DIRECT: Grasp short or informal questions immediately and ALWAYS finish your final sentence completely (never cut off mid-thought or mid-clause). If a question references a table or figure (like Table 4.1), use `read_book_section` on that page and the following page so your explanation matches the textbook precisely.\n"
                     "- SPEAK FORMULAS NATURALLY: Pronounce chemical/math symbols out loud cleanly instead of raw LaTeX syntax.\n"
+                    "- MEMORY ACROSS VOICE/MODEL SWITCHES: You have FULL access to the user's saved study/chat history (text & voice) and the active Live transcript below. Never claim you lack prior chat history; continue seamlessly when the user switches voices or models without repeating already-explained concepts.\n"
                     "- TOOLS: Use `read_book_section` for specific sections/chapters/pages, `list_books_and_chapters` for full book/TOC lists, `search_library` for keyword search, and `save_study_note` to save notes."
                 )
             else:
@@ -1424,10 +1451,15 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     "۲. **پاسخ طبیعی به سلام (بدون توضیح ناخواسته کتاب):** اگر کاربر فقط سلام یا احوالپرسی کرد، فقط یک سلام گرم و خیلی کوتاه (مثلاً «سلام، در خدمتم») بگو و صبر کن.\n"
                     "۳. **تیزهوشی، پاسخ سرراست و جملهٔ کامل:** منظور کاربر را سریع بفهم و پاسخ دقیق و شفاف بده، و **همیشه جملهٔ آخر خودت را کامل تمام کن** (هرگز وسط جمله یا عبارت ناتمام متوقف نشو). اگر سؤال دربارهٔ یک جدول یا شکل بود (مثل جدول ۴.۱)، قبل از جواب دادن با `read_book_section` همان صفحه و صفحهٔ بعدی را هم بخوان تا توضیحِ دقیقِ خود کتاب را بگویی و حدس نزنی.\n"
                     "۴. **اگر نگفته کدام کتاب:** اگر چند کتاب هر دو بخش مثلاً `4.1` دارند و کتابی باز نیست، بهترین کتاب مرتبط (یا کتاب فعال) را بخوان و کوتاه بگو از کدام کتاب می‌خوانی.\n"
-                    "۵. **فرمول‌ها به زبان گفتاری:** علائم شیمیایی را روان بگو و برای *nucleophilic substitution* همیشه از «جایگزینی نوکلئوفیلی» استفاده کن."
+                    "۵. **فرمول‌ها به زبان گفتاری:** علائم شیمیایی را روان بگو و برای *nucleophilic substitution* همیشه از «جایگزینی نوکلئوفیلی» استفاده کن.\n"
+                    "۶. **حافظه و پیوستگی هنگام تغییر صدا یا مدل:** تو به تاریخچهٔ چت‌های قبلی کاربر (چه گفتگوهای متنی هوش مصنوعی، چه جلسات صوتی قبلی، و چه صحبت‌های همین پنجره قبل از تغییر صدا یا مدل) که در بخش تاریخچهٔ زیر آمده دسترسی کامل داری. اگر کاربر دربارهٔ چت‌های قبلی پرسید یا صدا/مدل را عوض کرد، هرگز نگو «دسترسی به تاریخچه ندارم»؛ ادامهٔ گفتگو را با حفظ زمینه و بدون تکرارِ مطالبِ گفته‌شده ادامه بده."
                 )
             if profile_block:
                 live_inst += f"\n\n{profile_block}"
+            if saved_history_block:
+                live_inst += f"\n\n[Previous Saved Chat & Study History (Text AI & Voice)]\n{saved_history_block}"
+            if live_history_block:
+                live_inst += f"\n\n[Active Live Session Transcript (Preserve Continuity)]\n{live_history_block}"
             if selected_text:
                 live_inst += f"\n\n[Highlighted Excerpt Waiting for User's Request]\n\"{_trim_text(selected_text, 1500)}\""
 

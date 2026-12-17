@@ -72,8 +72,13 @@ def run_all() -> None:
     imported_book_id = ""
     ref_book_id = ""
     old_inbox = db.INBOX_PATH.read_text(encoding="utf-8") if db.INBOX_PATH.exists() else None
-    carey_before = db.get_book("carey_sundberg_part_a")
-    carey_study_snap = (int((carey_before or {}).get("study_seconds") or 0), int((carey_before or {}).get("last_studied_at") or 0))
+    carey_before = db.get_book("carey_sundberg_part_a") or {}
+    carey_study_snap = (
+        int(carey_before.get("study_seconds") or 0),
+        int(carey_before.get("last_studied_at") or 0),
+        str(carey_before.get("progress_chapter_id") or "ch04"),
+        str(carey_before.get("progress_block_id") or ""),
+    )
 
     try:
         for _ in range(30):
@@ -158,17 +163,24 @@ def run_all() -> None:
         assert agy["ok"] and "smartbook-curator" in agy["prompt"]
         assert agy["book"]["status"] == "needs_agy"
 
-        # 5c. Gemini 4 Live Ephemeral Token Endpoint
+        # 5c. Gemini 4 Live Ephemeral Token Endpoint (with prior chat_memory + Live transcript continuity)
         st_lt, _, lt = _req("/api/live-token", "POST", {
             "model": "gemini-4-live",
             "lang": "fa",
-            "book_title": "Heterocyclic chemistry",
-            "chapter_title": "Chapter 2",
+            "book_id": "carey_sundberg_part_a",
+            "book_title": "Advanced Organic Chemistry, Part A (5th Ed.)",
+            "chapter_title": "Chapter 4",
+            "history": [
+                {"role": "user", "text": "تفاوت SN1 و SN2 در حلال قطبی پروتیک چیست؟"},
+                {"role": "model", "text": "حلال قطبی پروتیک پیوند هیدروژنی تشکیل می‌دهد و کاتیون را پایدار می‌کند."},
+            ],
         })
         assert st_lt == 200 and lt["ok"] and lt["token"].startswith("auth_tokens/")
         assert "BidiGenerateContentConstrained?access_token=" in lt["ws_url"]
         assert lt["model"] == "models/gemini-4-live"
         assert len(lt.get("tools") or []) == 1
+        assert "تفاوت SN1 و SN2" in lt["system_instruction"], "Live transcript history not injected into system_instruction"
+        assert "Active Live Session Transcript" in lt["system_instruction"]
 
         # 5b. ISBN Lookup + Reference-Only Zotero Record + BibTeX ISBN check
         isbn_online_title = ""
@@ -296,17 +308,17 @@ def run_all() -> None:
             assert page.locator("#pageJumpInput").is_visible()
             page.fill("#pageJumpInput", "۴۷۳")
             page.locator("#pageJumpBtn").click()
-            page.wait_for_function("() => state.activeChapterId === 'ch05'")
+            page.wait_for_selector("#ch05_b_0002")
             page.fill("#pageJumpInput", "390")
             page.locator("#pageJumpBtn").click()
-            page.wait_for_function("() => state.activeChapterId === 'ch04'")
             page.wait_for_selector("#ch04_b_0004")
             page.screenshot(path=str(BASE / "preview_reader.png"))
             page.wait_for_timeout(300)
             page.locator("#moreMenuBtn").click()
             page.wait_for_selector("#refreshAppBtn")
             assert page.locator("#refreshAppBtn").is_visible()
-            page.locator("#refreshAppBtn").click()
+            with page.expect_navigation(wait_until="networkidle"):
+                page.locator("#refreshAppBtn").click()
             page.wait_for_selector("#ch04_b_0004")
             page.wait_for_selector("#chatHistoryBar:not(.hidden)")
             page.wait_for_selector("#chatMessages .empty-hint, #chatMessages .memory-divider")
@@ -522,7 +534,7 @@ def run_all() -> None:
             conn = db.get_conn()
             try:
                 conn.execute(
-                    "UPDATE books SET study_seconds = ?, last_studied_at = ? WHERE id = 'carey_sundberg_part_a'",
+                    "UPDATE books SET study_seconds = ?, last_studied_at = ?, progress_chapter_id = ?, progress_block_id = ? WHERE id = 'carey_sundberg_part_a'",
                     carey_study_snap,
                 )
                 conn.commit()

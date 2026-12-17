@@ -718,7 +718,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.10.1";
+  els.brandSub.textContent = "Zotero + AI Library · v1.11.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -1120,13 +1120,20 @@ function _matchPageInBlocks(blocks, targetStr, targetNum) {
   return null;
 }
 
+let _pageJumpSeq = 0;
+
 async function goToBookPage(rawPage) {
   if (!state.activeBook) return false;
   const cleaned = normalizePageDigits(rawPage);
   const m = cleaned.match(/\d+/);
   const targetStr = m ? m[0] : cleaned;
   if (!targetStr) return false;
+  const mySeq = ++_pageJumpSeq;
   const targetNum = /^\d+$/.test(targetStr) ? Number(targetStr) : NaN;
+  if (els.pageJumpInput) {
+    els.pageJumpInput.value = "";
+    els.pageJumpInput.placeholder = `${targetStr}...`;
+  }
 
   let hitChId = state.activeChapterId;
   let hit = _matchPageInBlocks(state.blocks, targetStr, targetNum);
@@ -1158,6 +1165,7 @@ async function goToBookPage(rawPage) {
         return { chId: c.id, blocks: [] };
       }
     }));
+    if (mySeq !== _pageJumpSeq) return false;
 
     for (const item of fetched) {
       const f = _matchPageInBlocks(item.blocks, targetStr, targetNum);
@@ -1180,7 +1188,6 @@ async function goToBookPage(rawPage) {
   if (!hit || !hit.block) {
     if (els.pageJumpForm && els.pageJumpInput) {
       els.pageJumpForm.classList.add("miss");
-      els.pageJumpInput.value = "";
       els.pageJumpInput.placeholder = "پیدا نشد";
       setTimeout(() => {
         els.pageJumpForm.classList.remove("miss");
@@ -1192,6 +1199,7 @@ async function goToBookPage(rawPage) {
 
   if (hitChId && hitChId !== state.activeChapterId) {
     await loadChapter(hitChId, false);
+    if (mySeq !== _pageJumpSeq) return false;
   }
   const targetEl = document.getElementById(hit.block.id);
   if (targetEl) {
@@ -1201,7 +1209,6 @@ async function goToBookPage(rawPage) {
     setTimeout(() => targetEl.classList.remove("search-active"), 2400);
   }
   if (els.pageJumpInput) {
-    els.pageJumpInput.value = "";
     els.pageJumpInput.placeholder = String(hit.block.book_page ?? targetStr);
     els.pageJumpInput.blur();
   }
@@ -2964,9 +2971,9 @@ function _updateLiveUiState(statusLabel, orbMode = "") {
   els.liveMuteBtn.classList.toggle("hidden", !liveState.connected || isPtt);
   els.liveSendCtxBtn.classList.toggle("hidden", !liveState.connected || state.view !== "reader");
   els.liveTextForm.classList.toggle("hidden", !liveState.connected);
-  els.liveModelSelect.disabled = liveState.connected;
-  els.liveVoiceSelect.disabled = liveState.connected;
-  if (els.liveVadSelect) els.liveVadSelect.disabled = liveState.connected;
+  els.liveModelSelect.disabled = false;
+  els.liveVoiceSelect.disabled = false;
+  if (els.liveVadSelect) els.liveVadSelect.disabled = false;
   if (orbMode === "speaking") {
     els.liveWave.className = "live-wave speaking";
   } else if (liveState.connected && !liveState.muted) {
@@ -3296,6 +3303,7 @@ function stopLiveVoiceSession(statusMsg = "مکالمه پایان یافت") {
   }
   if (liveState.ws) {
     try {
+      liveState.ws.onclose = null;
       if (liveState.ws.readyState === WebSocket.OPEN) liveState.ws.close(1000, "User ended session");
     } catch (_) {}
     liveState.ws = null;
@@ -3351,12 +3359,25 @@ function _setPttTalking(active) {
   }
 }
 
+function _getLiveTranscriptHistory(limit = 16) {
+  if (!els.liveTranscript) return [];
+  const items = [];
+  for (const node of els.liveTranscript.querySelectorAll(".live-msg")) {
+    if (node.classList.contains("tool") || node.classList.contains("interim")) continue;
+    const role = node.classList.contains("user") ? "user" : (node.classList.contains("model") ? "model" : "");
+    const text = (node.textContent || "").trim();
+    if (role && text) items.push({ role, text });
+  }
+  return items.slice(-limit);
+}
+
 async function startLiveVoiceSession() {
   if (liveState.connected) {
     stopLiveVoiceSession("مکالمه پایان یافت");
     return;
   }
   const ctx = _getLiveBookContext();
+  const transcriptHistory = _getLiveTranscriptHistory(16);
   liveState.model = els.liveModelSelect.value || "gemini-4-live";
   liveState.voice = els.liveVoiceSelect.value || "Aoede";
   liveState.vadMode = (els.liveVadSelect && els.liveVadSelect.value) || "long";
@@ -3372,6 +3393,7 @@ async function startLiveVoiceSession() {
       body: JSON.stringify({
         model: liveState.model,
         lang: state.lang,
+        history: transcriptHistory,
         ...ctx,
       }),
     });
@@ -3544,7 +3566,7 @@ async function startLiveVoiceSession() {
 
     ws.onclose = (ev) => {
       const reason = ev.reason ? ` (${ev.code}: ${ev.reason})` : ` (${ev.code})`;
-      if (liveState.connected) {
+      if (liveState.ws === ws && liveState.connected) {
         stopLiveVoiceSession(`اتصال بسته شد${reason}`);
       }
     };
@@ -3617,6 +3639,22 @@ function bindLiveVoiceEvents() {
     els.liveVoiceModal.classList.add("hidden");
   };
   els.liveConnectBtn.onclick = startLiveVoiceSession;
+
+  const reconnectOnSwitch = async (label) => {
+    if (!liveState.connected) return;
+    _appendLiveItem("tool", `🔄 ${label} با حفظ تاریخچهٔ گفتگوها...`);
+    stopLiveVoiceSession("در حال تغییر صدا / مدل...");
+    await startLiveVoiceSession();
+  };
+  if (els.liveVoiceSelect) {
+    els.liveVoiceSelect.onchange = () => reconnectOnSwitch(`تغییر لحن دستیار به ${els.liveVoiceSelect.selectedOptions?.[0]?.textContent || els.liveVoiceSelect.value}`);
+  }
+  if (els.liveModelSelect) {
+    els.liveModelSelect.onchange = () => reconnectOnSwitch(`تغییر مدل زنده به ${els.liveModelSelect.value}`);
+  }
+  if (els.liveVadSelect) {
+    els.liveVadSelect.onchange = () => reconnectOnSwitch("به‌روزرسانی تنظیم مکث صحبت");
+  }
 
   if (els.livePttBtn) {
     els.livePttBtn.addEventListener("pointerdown", (e) => {
