@@ -291,13 +291,29 @@ def run_all() -> None:
             }""")
             assert narrow_fit["lRight"] <= narrow_fit["cLeft"] + 2 and narrow_fit["cRight"] <= narrow_fit["rLeft"] + 2, f"Narrow 1180px topbar overlap: {narrow_fit}"
             page.set_viewport_size({"width": 1440, "height": 900})
-            # Verify Reader Zoom In / Out & Reset + Collapsible AI Drawer toggle
+            # Verify Reader Zoom In / Out preserves exact visible block & page (zero jump!)
             assert page.locator("#zoomResetBtn").inner_text().strip() == "100%"
+            anchor_before = page.evaluate("""() => {
+                const sc = document.getElementById('readerScroll');
+                const el = document.getElementById('ch04_b_0050') || document.getElementById('bookContent').children[15];
+                if (el) el.scrollIntoView({ block: 'start' });
+                updateCurrentPageIndicator();
+                return { id: el.id, top: el.getBoundingClientRect().top, page: document.getElementById('pageJumpInput').placeholder };
+            }""")
             page.locator("#zoomInBtn").click()
-            assert page.locator("#zoomResetBtn").inner_text().strip() == "110%"
-            assert page.evaluate("() => document.getElementById('bookContent').style.zoom") == "1.1"
+            page.locator("#zoomInBtn").click()
+            assert page.locator("#zoomResetBtn").inner_text().strip() == "120%"
+            assert page.evaluate("() => document.getElementById('bookContent').style.zoom") == "1.2"
+            anchor_zoomed = page.evaluate("(id) => ({ top: document.getElementById(id).getBoundingClientRect().top, page: document.getElementById('pageJumpInput').placeholder })", anchor_before["id"])
+            assert abs(anchor_zoomed["top"] - anchor_before["top"]) <= 18, f"Zoom jumped position: before={anchor_before}, zoomed={anchor_zoomed}"
+            assert anchor_zoomed["page"] == anchor_before["page"], f"Zoom changed visible page: {anchor_before['page']} -> {anchor_zoomed['page']}"
             page.locator("#zoomOutBtn").click()
+            assert page.locator("#zoomResetBtn").inner_text().strip() == "110%"
+            page.locator("#zoomResetBtn").click()
             assert page.locator("#zoomResetBtn").inner_text().strip() == "100%"
+            anchor_reset = page.evaluate("(id) => ({ top: document.getElementById(id).getBoundingClientRect().top, page: document.getElementById('pageJumpInput').placeholder })", anchor_before["id"])
+            assert abs(anchor_reset["top"] - anchor_before["top"]) <= 18, f"Zoom reset jumped position: before={anchor_before}, reset={anchor_reset}"
+            page.evaluate("() => { document.getElementById('readerScroll').scrollTop = 0; }")
             page.locator("#closeAiDrawerBtn").click()
             page.wait_for_timeout(240)
             assert page.locator("#aiDrawer").evaluate("e => e.classList.contains('collapsed') && e.getBoundingClientRect().width <= 1")

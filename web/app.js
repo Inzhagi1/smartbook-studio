@@ -718,7 +718,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.11.1";
+  els.brandSub.textContent = "Zotero + AI Library · v1.11.2";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -2340,12 +2340,45 @@ async function init() {
   state.libraryZoom = 1;
   window.applyReaderZoom = (val, persist = true) => {
     const z = Math.round(Math.min(2.0, Math.max(0.7, Number(val) || 1)) * 100) / 100;
+    const sc = els.readerScroll;
+    let anchorEl = null;
+    let offsetFrac = 0;
+    const wasAtTop = !sc || sc.scrollTop <= 4;
+    if (sc && !wasAtTop && state.view === "reader" && els.bookContent?.children?.length) {
+      const scR = sc.getBoundingClientRect();
+      const refY = scR.top + 60;
+      for (const el of els.bookContent.children) {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.bottom >= refY) {
+          anchorEl = el;
+          offsetFrac = Math.max(-1.0, Math.min(1.5, (refY - r.top) / r.height));
+          break;
+        }
+      }
+    }
+
     state.readerZoom = z;
     if (els.bookContent) {
       els.bookContent.style.zoom = String(z);
-      els.bookContent.style.maxWidth = `${Math.min(1180, Math.round(740 * z))}px`;
+      const avail = Math.max(360, (sc?.clientWidth || 960) - 72);
+      const fitUnzoomed = Math.min(740, Math.floor(avail / z));
+      els.bookContent.style.maxWidth = `${Math.max(320, fitUnzoomed)}px`;
     }
     if (els.zoomResetBtn) els.zoomResetBtn.textContent = `${Math.round(z * 100)}%`;
+
+    if (sc && state.view === "reader") {
+      if (wasAtTop) {
+        sc.scrollTop = 0;
+      } else if (anchorEl) {
+        void els.bookContent?.offsetHeight;
+        const scR2 = sc.getBoundingClientRect();
+        const elR2 = anchorEl.getBoundingClientRect();
+        const desiredTop = scR2.top + 60 - offsetFrac * elR2.height;
+        const delta = elR2.top - desiredTop;
+        sc.scrollTop = Math.max(0, sc.scrollTop + delta);
+      }
+      updateCurrentPageIndicator();
+    }
     if (persist) {
       try { localStorage.setItem("smartbook_reader_zoom", String(z)); } catch (_) {}
     }
