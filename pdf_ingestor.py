@@ -45,8 +45,28 @@ _COMMON_OCR_TYPOS = (
     (re.compile(r"\bcoupHng\b"), "coupling"),
     (re.compile(r"\bsimpHfying\b"), "simplifying"),
     (re.compile(r"\bspHtting\b"), "splitting"),
+    (re.compile(r"\bspHt\b"), "split"),
+    (re.compile(r"\bAppHcation\b"), "Application"),
     (re.compile(r"\bappHcation\b"), "application"),
     (re.compile(r"\bUnpubHshed\b"), "Unpublished"),
+    (re.compile(r"\bakeady\b"), "already"),
+    (re.compile(r"\bCDCI3\b"), "CDCl3"),
+    (re.compile(r"\bCHCI3\b"), "CHCl3"),
+    (re.compile(r"\bCH2CI2\b"), "CH2Cl2"),
+    (re.compile(r"\bCCI4\b"), "CCl4"),
+    (re.compile(r"\bF,\s*CI,\s*Br\b"), "F, Cl, Br"),
+    (re.compile(r"\bjcy-plane\b"), "xy-plane"),
+    (re.compile(r"\bJQH\b"), "JCH"),
+    (re.compile(r"\b2nl\s*\+\s*1\b"), "2nI + 1"),
+    (re.compile(r"\bA[56]/7\b"), "Δδ/J"),
+    (re.compile(r"\bA8/J\b"), "Δδ/J"),
+    (re.compile(r"\b77/([24])\s+pulse\b"), r"π/\1 pulse"),
+    (re.compile(r"(?:^|(?<=[\s(=]))/(HD|HH|ab|bb|AB|CH)\b"), r"J\1"),
+    (re.compile(r"(?<=[\s(=])/-(modulated|resolved|coupling)\b"), r"J-\1"),
+    (re.compile(r"(?<=[\s(=])/-propyl\b"), "i-propyl"),
+    (re.compile(r"(?<=[\s(=])/-(axis|direction)\b"), r"y′-\1"),
+    (re.compile(r"\bspin quantum number\s+/\b"), "spin quantum number I"),
+    (re.compile(r"\bmagnetic moment\s+/(?:x|i|JL|A)\b"), "magnetic moment μ"),
 )
 
 
@@ -617,7 +637,11 @@ def ingest_pdf(
                                 re.I,
                             )
                             and len(j_plain) < 120
-                        ) or (avg_sz >= 13.0 and len(j_plain) < 120):
+                        ) or (
+                            avg_sz >= 13.0
+                            and len(j_plain) < 120
+                            and not re.match(r"^[\d\s.,+\-±/()%HzppmJcH=<>]+$", j_plain)
+                        ):
                             kind = "h2"
                             new_sec = j_plain
                         elif 11.4 <= avg_sz < 13.0 and len(j_plain) < 110 and is_all_bold:

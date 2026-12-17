@@ -9,6 +9,15 @@
 
 ---
 
+## &rlm;[1.12.1] — 2026-12-17
+
+### 🐛 رفع اشکالات
+- **اصلاح نمادهای OCR کتاب NMR (<code dir="ltr">J</code>، <code dir="ltr">I</code>، <code dir="ltr">μ</code>، <code dir="ltr">Δδ</code>، <code dir="ltr">Cl</code> و بازیابی ۱۲ فرمول گم‌شده):**
+  - رفع تبدیل اشتباه نمادهای ایتالیک ثابت کوپلاژ (<code dir="ltr">/HD</code> ← <code dir="ltr">JHD</code>، <code dir="ltr">/HH</code> ← <code dir="ltr">JHH</code>، <code dir="ltr">/ab</code> ← <code dir="ltr">Jab</code>، <code dir="ltr">/AB</code> ← <code dir="ltr">JAB</code>، <code dir="ltr">JQH</code> / <code dir="ltr">VCH</code> ← <code dir="ltr">1JCH</code> / <code dir="ltr">3JCH</code>)، عدد کوانتومی اسپینی (<code dir="ltr">I</code> به‌جای <code dir="ltr">/</code>)، گشتاور مغناطیسی (<code dir="ltr">μ</code>)، نسبت‌های <code dir="ltr">Δδ/J</code>، محور چرخان <code dir="ltr">y′</code> و فرمول‌های حلال‌ها (<code dir="ltr">CDCl3</code>، <code dir="ltr">CH2Cl2</code>، <code dir="ltr">CHCl3</code>، <code dir="ltr">CCl4</code>) در کل کتاب NMR و استخراجگر <code dir="ltr">pdf_ingestor.py</code>.
+  - بازیابی ۱۲ معادلهٔ اصلی جاافتاده (ازجمله رابطهٔ <code dir="ltr">JHH = 6.55 JHD (27)</code> در صفحهٔ ۱۱۴ و معادلهٔ کارپلاس <code dir="ltr">(28)</code> در صفحهٔ ۱۱۶) و حذف ۱۲ تیتر کاذبِ عددی؛ ایندکس جستجوی FTS5 (<code dir="ltr">2637</code> رکورد) بازسازی شد.
+
+---
+
 ## &rlm;[1.12.0] — 2026-12-17
 
 ### ✨ قابلیت‌های جدید و رفع پایداری «ندای کتاب»

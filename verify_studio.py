@@ -449,6 +449,11 @@ def run_all() -> None:
             assert st_lr == 200 and lr_res["found"] and "Mechanisms for Nucleophilic Substitution" in lr_res["matched_section"], f"Bad /api/live-read: {lr_res}"
             assert len(lr_res["text"]) > 2000, f"Section 4.1 text too short: {len(lr_res['text'])}"
 
+            st_ch6, _, ch6_res = _req("/books/basic_1h_and_13c_nmr_spe_efc1dc/chapters/ch06.json")
+            assert st_ch6 == 200
+            p114_txt = " ".join(b.get("text", "") for b in ch6_res.get("blocks", []) if b.get("book_page") == 114)
+            assert "JHD" in p114_txt and "/HD" not in p114_txt and "JHH = 6.55 JHD (27)" in p114_txt, f"Bad p114 OCR: {p114_txt[:300]}"
+
             page.locator("#liveVoiceTopBtn").click()
             page.wait_for_selector("#liveVoiceModal:not(.hidden)")
             assert page.locator("#liveModelSelect").is_visible()
