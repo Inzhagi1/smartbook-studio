@@ -626,7 +626,18 @@ def ingest_pdf(
                             new_sec = j_plain
                         elif avg_sz >= 15.0 or (pno == ch["start"] and ctitle.lower() in j_plain.lower() and len(j_plain) < 120):
                             kind = "h1"
-                        elif re.match(r"^(Table|Fig\.|Figure|Scheme|Chart|جدول|شکل|نمودار)\s+\d+", j_plain, re.I):
+                        elif (
+                            re.match(r"^(Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+", j_plain, re.I)
+                            and not re.match(
+                                r"^(?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart)\s+\d+(?:\.\d+)?[a-z]?"
+                                r"(?:\.\s+(?:At|In|As|When|If|The|From|However|Therefore|Because|Since)\b"
+                                r"|\s+(?:corresponds?|shows?|show|illustrates?|illustrate|gives?|give|presents?|present|"
+                                r"represents?|represent|displays?|display|compares?|compare|lists?|list|summarizes?|summarize|"
+                                r"contains?|contain|indicates?|indicate|demonstrates?|demonstrate|clearly|also|is|are|was|were|can|may|has|have)\b)",
+                                j_plain,
+                                re.I,
+                            )
+                        ):
                             kind = "caption"
                         elif (
                             is_all_bold

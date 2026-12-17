@@ -467,6 +467,9 @@ def run_all() -> None:
             p115_txt = " ".join(b.get("text", "") for b in p115_blks)
             assert "(a) 3Jcis vicinal coupling constant" in p115_txt and "(b) 3Jtrans vicinal coupling constant" in p115_txt, f"Bad p115 split: {p115_txt[:300]}"
             assert any(b.get("img") == "graphics/ch06/p0115_2b.png" for b in p115_blks), "Missing p0115_2b.png"
+            b260 = next((b for b in ch6_res.get("blocks", []) if b.get("id") == "ch06_b_0260"), {})
+            assert b260.get("kind") == "para", f"Prose paragraph misclassified as caption: {b260}"
+            assert any(b.get("id") == "ch06_b_0260_eq29" for b in ch6_res.get("blocks", [])), "Missing Eq 29"
 
             page.locator("#liveVoiceTopBtn").click()
             page.wait_for_selector("#liveVoiceModal:not(.hidden)")
