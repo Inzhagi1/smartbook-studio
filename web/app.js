@@ -46,6 +46,11 @@ const els = {
   searchCount: document.getElementById("searchCount"),
   searchDropdown: document.getElementById("searchDropdown"),
   importBookBtn: document.getElementById("importBookBtn"),
+  menuAddBookBtn: document.getElementById("menuAddBookBtn"),
+  moreMenuWrap: document.getElementById("moreMenuWrap"),
+  moreMenuBtn: document.getElementById("moreMenuBtn"),
+  moreMenuPopover: document.getElementById("moreMenuPopover"),
+  moreKeyWarnDot: document.getElementById("moreKeyWarnDot"),
   agyTopBtn: document.getElementById("agyTopBtn"),
   langToggleBtn: document.getElementById("langToggleBtn"),
   langLabel: document.getElementById("langLabel"),
@@ -656,9 +661,11 @@ function showLibraryView() {
   if (els.toggleAiBtn) els.toggleAiBtn.classList.add("hidden");
   els.chapterSelect.classList.add("hidden");
   if (els.studyTimeBadge) els.studyTimeBadge.classList.add("hidden");
+  if (els.importBookBtn) els.importBookBtn.classList.remove("hidden");
+  if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.8.0";
+  els.brandSub.textContent = "Zotero + AI Library · v1.9.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -688,6 +695,8 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
   els.backToLibBtn.classList.remove("hidden");
   els.toggleTocBtn.classList.remove("hidden");
   if (els.toggleAiBtn) els.toggleAiBtn.classList.remove("hidden");
+  if (els.importBookBtn) els.importBookBtn.classList.add("hidden");
+  if (els.menuAddBookBtn) els.menuAddBookBtn.classList.remove("hidden");
   els.chapterSelect.classList.remove("hidden");
   els.agyTopBtn.classList.remove("hidden");
   els.brandTitle.textContent = book.title;
@@ -1847,6 +1856,7 @@ async function refreshStatus() {
   const res = await fetch("/api/status");
   const data = await res.json();
   els.keyDot.className = `dot ${data.has_key ? "dot-ok" : "dot-warn"}`;
+  if (els.moreKeyWarnDot) els.moreKeyWarnDot.classList.toggle("hidden", Boolean(data.has_key));
   els.currentKeyInfo.textContent = data.has_key ? `کلید ذخیره شده: ${data.masked_key}` : "هنوز کلیدی ثبت نشده است.";
   if (typeof data.memory_count === "number") els.memoryCount.textContent = data.memory_count;
 
@@ -1900,6 +1910,23 @@ async function init() {
       clearTimeout(scrollSaveTimer);
       scrollSaveTimer = setTimeout(_saveResumeState, 220);
     });
+  }
+  if (els.moreMenuBtn && els.moreMenuPopover) {
+    els.moreMenuBtn.onclick = (e) => {
+      e.stopPropagation();
+      els.moreMenuPopover.classList.toggle("hidden");
+    };
+    document.addEventListener("click", (e) => {
+      if (els.moreMenuWrap && !els.moreMenuWrap.contains(e.target)) {
+        els.moreMenuPopover.classList.add("hidden");
+      }
+    });
+  }
+  if (els.menuAddBookBtn) {
+    els.menuAddBookBtn.onclick = () => {
+      if (els.moreMenuPopover) els.moreMenuPopover.classList.add("hidden");
+      openImportModal(null);
+    };
   }
   if (els.refreshAppBtn) {
     els.refreshAppBtn.onclick = () => {
@@ -2191,6 +2218,7 @@ async function init() {
     els.themeToggleBtn.onclick = () => {
       const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
       applyTheme(cur === "dark" ? "light" : "dark", true);
+      if (els.moreMenuPopover) els.moreMenuPopover.classList.add("hidden");
     };
   }
 
@@ -2481,7 +2509,11 @@ async function init() {
   };
   els.closeGlobalMemBtn.onclick = () => els.globalMemModal.classList.add("hidden");
 
-  els.settingsBtn.onclick = () => { els.settingsMsg.textContent = ""; els.settingsModal.classList.remove("hidden"); };
+  els.settingsBtn.onclick = () => {
+    if (els.moreMenuPopover) els.moreMenuPopover.classList.add("hidden");
+    els.settingsMsg.textContent = "";
+    els.settingsModal.classList.remove("hidden");
+  };
   els.closeModalBtn.onclick = () => els.settingsModal.classList.add("hidden");
   els.saveSettingsBtn.onclick = async () => {
     const payload = { default_model: els.defaultModelInput.value };

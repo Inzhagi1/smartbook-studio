@@ -9,7 +9,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script>try{if(localStorage.getItem("smartbook_theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(_){}</script>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <!-- Unified Glass Topbar -->
@@ -23,7 +23,7 @@
         <span class="brand-badge">SB</span>
         <div>
           <div class="brand-title" id="brandTitle">SmartBook Studio</div>
-          <div class="brand-sub" id="brandSub">Zotero + AI Library · v1.8.0</div>
+          <div class="brand-sub" id="brandSub">Zotero + AI Library · v1.9.0</div>
         </div>
       </div>
       <select id="chapterSelect" class="chapter-select hidden" title="Select Chapter"></select>
@@ -44,25 +44,47 @@
     </div>
 
     <div class="topbar-right" dir="rtl">
-      <button id="refreshAppBtn" class="icon-btn" title="رفرش برنامه و دریافت تغییرات جدید (بدون گم‌شدن صفحهٔ کتاب)">🔄</button>
-      <button id="toggleAiBtn" class="icon-btn hidden" title="باز / بسته کردن پنل چت و دستیار هوش مصنوعی (Ctrl+J)">💬</button>
-      <button id="themeToggleBtn" class="pill-btn theme-toggle-btn" title="تغییر به حالت تاریک (Dark Mode)">🌙 شب</button>
+      <button id="toggleAiBtn" class="pill-btn hidden" title="باز / بسته کردن پنل چت و دستیار هوش مصنوعی (Ctrl+J)">💬 چت</button>
       <button id="liveVoiceTopBtn" class="pill-btn live-cta" title="ندای کتاب — گفتگوی صوتی زنده روی کتاب‌هایتان">
         <span class="live-btn-dot" id="liveTopDot"></span>
         <span>🎙️ ندای کتاب</span>
       </button>
       <button id="importBookBtn" class="primary-btn compact-cta">+ افزودن کتاب</button>
-      <button id="agyTopBtn" class="pill-btn hidden" title="ارسال این کتاب برای بررسی حرفه‌ای به Antigravity">✨ Antigravity</button>
-      <button id="langToggleBtn" class="pill-btn" title="تغییر زبان پاسخ هوش مصنوعی">
-        پاسخ: <strong id="langLabel">فارسی</strong>
-      </button>
-      <select id="modelSelect" class="model-select" dir="ltr" title="AI Model Router">
-        <option value="auto">هوشمند</option>
-      </select>
-      <button id="settingsBtn" class="pill-btn key-pill">
-        <span id="keyDot" class="dot dot-warn"></span>
-        <span>⚙ کلید API</span>
-      </button>
+
+      <div id="moreMenuWrap" class="more-menu-wrap">
+        <button id="moreMenuBtn" type="button" class="pill-btn more-menu-btn" title="منو، تنظیمات و ابزارهای بیشتر">
+          <span>☰ ابزارها</span>
+          <span id="moreKeyWarnDot" class="dot dot-warn hidden"></span>
+        </button>
+        <div id="moreMenuPopover" class="more-menu-popover hidden" dir="rtl">
+          <button id="refreshAppBtn" type="button" class="menu-item-btn" title="رفرش برنامه و دریافت تغییرات جدید (بدون گم‌شدن صفحهٔ کتاب)">
+            <span>🔄 رفرش برنامه</span>
+            <span class="menu-item-hint">حفظ صفحه</span>
+          </button>
+          <button id="themeToggleBtn" type="button" class="menu-item-btn" title="تغییر به حالت تاریک (Dark Mode)">🌙 شب</button>
+          <button id="menuAddBookBtn" type="button" class="menu-item-btn hidden">
+            <span>➕ افزودن کتاب جدید</span>
+          </button>
+          <button id="agyTopBtn" type="button" class="menu-item-btn hidden" title="ارسال این کتاب برای بررسی حرفه‌ای به Antigravity">
+            <span>✨ اصلاح با Antigravity</span>
+          </button>
+          <div class="menu-divider"></div>
+          <button id="langToggleBtn" type="button" class="menu-item-btn" title="تغییر زبان پاسخ هوش مصنوعی">
+            <span>🌐 زبان پاسخ:</span>
+            <strong id="langLabel">فارسی</strong>
+          </button>
+          <div class="menu-model-row">
+            <span class="menu-model-lbl">🤖 مدل:</span>
+            <select id="modelSelect" class="model-select" dir="ltr" title="AI Model Router">
+              <option value="auto">هوشمند</option>
+            </select>
+          </div>
+          <div class="menu-divider"></div>
+          <button id="settingsBtn" type="button" class="menu-item-btn">
+            <span><span id="keyDot" class="dot dot-warn"></span> ⚙ کلید API Gemini</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -566,6 +588,6 @@
     <div class="lightbox-hint">اسکرول ماوس: بزرگنمایی · کشیدن با ماوس: جابه‌جایی · دوبار کلیک: زوم سریع · Esc: بستن</div>
   </div>
 
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

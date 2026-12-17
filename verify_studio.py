@@ -226,7 +226,9 @@ def run_all() -> None:
             assert sess_st == 200
             font_ok = page.evaluate("() => document.fonts.ready.then(() => document.fonts.check('14px Vazirmatn'))")
             assert font_ok, "Vazirmatn font failed to load!"
-            # Verify Dark Mode toggle + localStorage persistence
+            # Verify Unified Tools Popover & Dark Mode toggle + localStorage persistence
+            page.locator("#moreMenuBtn").click()
+            page.wait_for_selector("#moreMenuPopover:not(.hidden)")
             assert page.locator("#themeToggleBtn").is_visible()
             page.locator("#themeToggleBtn").click()
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
@@ -236,6 +238,7 @@ def run_all() -> None:
             page.reload(wait_until="networkidle")
             page.wait_for_selector(".book-card")
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
+            page.locator("#moreMenuBtn").click()
             page.locator("#themeToggleBtn").click()
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light"
             page.wait_for_timeout(240)
@@ -255,11 +258,25 @@ def run_all() -> None:
             page.wait_for_selector("#studyTimeBadge:not(.hidden)")
             assert page.evaluate("() => formatStudyDuration(75) === '1 دقیقه' && formatStudyDuration(3725) === '1 ساعت و 2 دقیقه'")
             topbar_fit = page.evaluate("""() => {
+                const l = document.querySelector('.topbar-left').getBoundingClientRect();
+                const c = document.querySelector('.topbar-center').getBoundingClientRect();
+                const r = document.querySelector('.topbar-right').getBoundingClientRect();
                 const sb = document.getElementById('studyTimeBadge').getBoundingClientRect();
-                const sc = document.querySelector('.topbar-center').getBoundingClientRect();
-                return { sbRight: sb.right, scLeft: sc.left };
+                return { lRight: l.right, cLeft: c.left, cRight: c.right, rLeft: r.left, sbRight: sb.right };
             }""")
-            assert topbar_fit["sbRight"] <= topbar_fit["scLeft"] + 2, f"Study badge overlaps search box: {topbar_fit}"
+            assert topbar_fit["lRight"] <= topbar_fit["cLeft"] + 2 and topbar_fit["sbRight"] <= topbar_fit["cLeft"] + 2, f"Left/study overlaps center: {topbar_fit}"
+            assert topbar_fit["cRight"] <= topbar_fit["rLeft"] + 2, f"Center overlaps right: {topbar_fit}"
+            # Also verify no topbar overlap at narrower 1180x760 window width
+            page.set_viewport_size({"width": 1180, "height": 760})
+            page.wait_for_timeout(100)
+            narrow_fit = page.evaluate("""() => {
+                const l = document.querySelector('.topbar-left').getBoundingClientRect();
+                const c = document.querySelector('.topbar-center').getBoundingClientRect();
+                const r = document.querySelector('.topbar-right').getBoundingClientRect();
+                return { lRight: l.right, cLeft: c.left, cRight: c.right, rLeft: r.left };
+            }""")
+            assert narrow_fit["lRight"] <= narrow_fit["cLeft"] + 2 and narrow_fit["cRight"] <= narrow_fit["rLeft"] + 2, f"Narrow 1180px topbar overlap: {narrow_fit}"
+            page.set_viewport_size({"width": 1440, "height": 900})
             # Verify Reader Zoom In / Out & Reset + Collapsible AI Drawer toggle
             assert page.locator("#zoomResetBtn").inner_text().strip() == "100%"
             page.locator("#zoomInBtn").click()
@@ -275,6 +292,8 @@ def run_all() -> None:
             assert page.locator("#aiDrawer").evaluate("e => !e.classList.contains('collapsed') && e.getBoundingClientRect().width >= 350")
             page.screenshot(path=str(BASE / "preview_reader.png"))
             page.wait_for_timeout(300)
+            page.locator("#moreMenuBtn").click()
+            page.wait_for_selector("#refreshAppBtn")
             assert page.locator("#refreshAppBtn").is_visible()
             page.locator("#refreshAppBtn").click()
             page.wait_for_selector("#ch04_b_0004")

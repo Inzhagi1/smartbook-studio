@@ -3,7 +3,7 @@
 # &rlm;📚 SmartBook Studio — کتابخانه هوشمند علمی و مطالعه با هوش مصنوعی
 
 <p dir="ltr" align="center">
-  <img src="https://img.shields.io/badge/version-v1.8.0-2563eb?style=flat-square" alt="Version v1.8.0" />
+  <img src="https://img.shields.io/badge/version-v1.9.0-2563eb?style=flat-square" alt="Version v1.9.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20Desktop%20(WebView2)-0d9488?style=flat-square" alt="Windows Desktop" />
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/AI-Gemini%20Live%20%2B%20Router-4f46e5?style=flat-square" alt="Gemini Live + Router" />
@@ -17,7 +17,7 @@
 ## ✨ امکانات اصلی
 
 - **محیط مستقل دسکتاپ (ویندوز):** اجرای مستقیم در پنجرهٔ بومی ویندوز با WebView2 (فایل `SmartBook_Studio.pyw`).
-- **حالت تاریک و روشن (Dark Mode) و دکمهٔ رفرش (`🔄`):** دکمهٔ `🌙 شب` / `☀️ روز` برای مطالعه در شب و دکمهٔ **`🔄`** در نوار بالا برای دریافت فوری تغییرات بدون بستن برنامه و با حفظ دقیق صفحهٔ کتاب.
+- **حالت تاریک و روشن (Dark Mode) و منوی «☰ ابزارها»:** نوار بالای فوق‌ساده بدون شلوغی؛ دکمه‌های رفرش (`🔄`)، تغییر تم (`🌙` / `☀️`)، زبان پاسخ، مدل هوشمند، Antigravity و کلید API داخل منوی یکپارچهٔ `☰ ابزارها` قرار دارند.
 - **مدیریت کتابخانه شبیه Zotero و ردیابی زمان مطالعه:** ساخت کالکشن، برچسب‌گذاری (Tags)، ستاره‌دار کردن، نگهداری وضعیت و **پایش خودکار مدت زمان مطالعه هر کتاب (دقیقه و ساعت)**، جستجوی فوری در تمام کتاب‌ها (FTS5) و جستجوی معنایی، و خروجی Markdown / Anki / BibTeX.
 - **ثبت کتاب با کد ISBN یا PDF:**
   - وارد کردن کد شابک (**ISBN**) برای دریافت خودکار عنوان، نویسنده، ناشر، سال و BibTeX از Open Library و Google Books (حتی بدون فایل PDF به‌عنوان «مرجع کتاب» قابل ثبت است و بعداً می‌توانید PDF را وصل کنید).
@@ -137,7 +137,7 @@ py -3 verify_studio.py
 | &rlm;<code dir="ltr">web/</code> | رابط کاربری (`index.html`, `styles.css`, `app.js`, `pcm-processor.js`) |
 | &rlm;<code dir="ltr">requirements.txt</code> | فهرست بسته‌های مورد نیاز پایتون |
 | &rlm;<code dir="ltr">.env.example</code> | الگوی تنظیم کلید API (بدون کلید واقعی) |
-| &rlm;<code dir="ltr">VERSION</code> · <code dir="ltr">CHANGELOG.md</code> | شماره نسخهٔ فعلی (`1.8.0`) و تاریخچه تغییرات نسخه‌ها |
+| &rlm;<code dir="ltr">VERSION</code> · <code dir="ltr">CHANGELOG.md</code> | شماره نسخهٔ فعلی (`1.9.0`) و تاریخچه تغییرات نسخه‌ها |
 | &rlm;<code dir="ltr">LICENSE</code> | مجوز متن‌باز MIT |
 
 </div>
