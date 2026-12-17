@@ -120,6 +120,9 @@ const els = {
   zoomOutBtn: document.getElementById("zoomOutBtn"),
   zoomResetBtn: document.getElementById("zoomResetBtn"),
   zoomInBtn: document.getElementById("zoomInBtn"),
+  pageJumpForm: document.getElementById("pageJumpForm"),
+  pageJumpInput: document.getElementById("pageJumpInput"),
+  pageJumpBtn: document.getElementById("pageJumpBtn"),
   libZoomOutBtn: document.getElementById("libZoomOutBtn"),
   libZoomResetBtn: document.getElementById("libZoomResetBtn"),
   libZoomInBtn: document.getElementById("libZoomInBtn"),
@@ -665,7 +668,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.9.2";
+  els.brandSub.textContent = "Zotero + AI Library · v1.10.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -776,6 +779,7 @@ async function loadChapter(chapterId, scrollToTop = true) {
 
   renderActiveChapter();
   if (scrollToTop) els.readerScroll.scrollTop = 0;
+  updateCurrentPageIndicator();
   _saveResumeState();
   if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
   loadBookChatHistory(state.activeBook.id, meta.id);
@@ -814,6 +818,12 @@ function renderActiveChapter() {
     const el = document.createElement("div");
     el.id = b.id;
     el.dataset.blockId = b.id;
+    if (b.book_page !== undefined && b.book_page !== null && b.book_page !== "") {
+      el.dataset.bookPage = String(b.book_page);
+    }
+    if (b.pdf_page !== undefined && b.pdf_page !== null) {
+      el.dataset.pdfPage = String(b.pdf_page);
+    }
 
     if (b.kind === "page_sep") {
       el.className = "blk-page-sep";
@@ -1005,6 +1015,147 @@ async function jumpToBlock(bookId, chapterId, blockId) {
     target.classList.add("search-active");
     scrollInsideContainer(els.readerScroll, target, "center", "auto");
   }
+}
+
+function normalizePageDigits(raw) {
+  return String(raw || "")
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .trim();
+}
+
+function updateCurrentPageIndicator() {
+  if (!els.pageJumpInput || !els.readerScroll || state.view !== "reader") return;
+  if (document.activeElement === els.pageJumpInput) return;
+  const scrollRect = els.readerScroll.getBoundingClientRect();
+  const blocks = els.bookContent?.children || [];
+  let visiblePage = "";
+  for (const el of blocks) {
+    if (!el.dataset?.bookPage) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom >= scrollRect.top + 36) {
+      visiblePage = el.dataset.bookPage;
+      break;
+    }
+  }
+  if (!visiblePage && state.blocks?.length) {
+    const first = state.blocks.find((b) => b.book_page !== undefined && b.book_page !== "");
+    if (first) visiblePage = String(first.book_page);
+  }
+  els.pageJumpInput.placeholder = visiblePage || "صفحه...";
+}
+
+function _matchPageInBlocks(blocks, targetStr, targetNum) {
+  let contentBook = null;
+  let sepBook = null;
+  let contentPdf = null;
+  for (const b of blocks || []) {
+    const bp = String(b.book_page ?? "").trim();
+    const pp = b.pdf_page !== undefined && b.pdf_page !== null ? Number(b.pdf_page) : NaN;
+    if (bp && (bp === targetStr || (Number.isFinite(targetNum) && Number(bp) === targetNum))) {
+      if (b.kind === "page_sep") {
+        if (!sepBook) sepBook = b;
+      } else if (!contentBook) {
+        contentBook = b;
+        break;
+      }
+    }
+    if (!contentPdf && Number.isFinite(targetNum) && pp === targetNum && b.kind !== "page_sep") {
+      contentPdf = b;
+    }
+  }
+  if (contentBook) return { block: contentBook, exact: true };
+  if (sepBook) return { block: sepBook, exact: true };
+  if (contentPdf) return { block: contentPdf, exact: false };
+  return null;
+}
+
+async function goToBookPage(rawPage) {
+  if (!state.activeBook) return false;
+  const cleaned = normalizePageDigits(rawPage);
+  const m = cleaned.match(/\d+/);
+  const targetStr = m ? m[0] : cleaned;
+  if (!targetStr) return false;
+  const targetNum = /^\d+$/.test(targetStr) ? Number(targetStr) : NaN;
+
+  let hitChId = state.activeChapterId;
+  let hit = _matchPageInBlocks(state.blocks, targetStr, targetNum);
+
+  if (!hit || !hit.exact) {
+    // Check all chapters ordered by proximity to [pdf_start .. pdf_end]
+    const ordered = [...(state.chaptersMeta || [])]
+      .filter((c) => c.id !== state.activeChapterId)
+      .sort((a, b) => {
+        const dist = (c) => {
+          const s = Number(c.pdf_start || 0);
+          const e = Number(c.pdf_end || s);
+          if (!Number.isFinite(targetNum)) return 99999;
+          if (targetNum >= s && targetNum <= e) return 0;
+          return Math.min(Math.abs(targetNum - s), Math.abs(targetNum - e));
+        };
+        return dist(a) - dist(b);
+      });
+
+    let pdfFallback = hit;
+    let pdfFallbackCh = hitChId;
+    const fetched = await Promise.all(ordered.map(async (c) => {
+      try {
+        const res = await fetch(`/books/${encodeURIComponent(state.activeBook.id)}/chapters/${encodeURIComponent(c.id)}.json`);
+        if (!res.ok) return { chId: c.id, blocks: [] };
+        const data = await res.json();
+        return { chId: c.id, blocks: data.blocks || [] };
+      } catch (_) {
+        return { chId: c.id, blocks: [] };
+      }
+    }));
+
+    for (const item of fetched) {
+      const f = _matchPageInBlocks(item.blocks, targetStr, targetNum);
+      if (f && f.exact) {
+        hit = f;
+        hitChId = item.chId;
+        break;
+      }
+      if (f && !pdfFallback) {
+        pdfFallback = f;
+        pdfFallbackCh = item.chId;
+      }
+    }
+    if ((!hit || !hit.exact) && pdfFallback) {
+      hit = pdfFallback;
+      hitChId = pdfFallbackCh;
+    }
+  }
+
+  if (!hit || !hit.block) {
+    if (els.pageJumpForm && els.pageJumpInput) {
+      els.pageJumpForm.classList.add("miss");
+      els.pageJumpInput.value = "";
+      els.pageJumpInput.placeholder = "پیدا نشد";
+      setTimeout(() => {
+        els.pageJumpForm.classList.remove("miss");
+        updateCurrentPageIndicator();
+      }, 1400);
+    }
+    return false;
+  }
+
+  if (hitChId && hitChId !== state.activeChapterId) {
+    await loadChapter(hitChId, false);
+  }
+  const targetEl = document.getElementById(hit.block.id);
+  if (targetEl) {
+    document.querySelectorAll(".search-active").forEach((x) => x.classList.remove("search-active"));
+    targetEl.classList.add("search-active");
+    scrollInsideContainer(els.readerScroll, targetEl, "start", "smooth");
+    setTimeout(() => targetEl.classList.remove("search-active"), 2400);
+  }
+  if (els.pageJumpInput) {
+    els.pageJumpInput.value = "";
+    els.pageJumpInput.placeholder = String(hit.block.book_page ?? targetStr);
+    els.pageJumpInput.blur();
+  }
+  return true;
 }
 
 /* =========================================================
@@ -1954,7 +2105,10 @@ async function init() {
     window.addEventListener(ev, touchStudyActivity, { passive: true });
   });
   if (els.readerScroll) {
-    els.readerScroll.addEventListener("scroll", touchStudyActivity, { passive: true });
+    els.readerScroll.addEventListener("scroll", () => {
+      touchStudyActivity();
+      updateCurrentPageIndicator();
+    }, { passive: true });
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flushStudyTime("", true);
@@ -2161,6 +2315,12 @@ async function init() {
   if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => window.applyReaderZoom(state.readerZoom - 0.1);
   if (els.zoomInBtn) els.zoomInBtn.onclick = () => window.applyReaderZoom(state.readerZoom + 0.1);
   if (els.zoomResetBtn) els.zoomResetBtn.onclick = () => window.applyReaderZoom(1);
+  if (els.pageJumpForm && els.pageJumpInput) {
+    els.pageJumpForm.onsubmit = (e) => {
+      e.preventDefault();
+      goToBookPage(els.pageJumpInput.value);
+    };
+  }
   if (els.libZoomOutBtn) els.libZoomOutBtn.onclick = () => window.applyLibraryZoom(state.libraryZoom - 0.1);
   if (els.libZoomInBtn) els.libZoomInBtn.onclick = () => window.applyLibraryZoom(state.libraryZoom + 0.1);
   if (els.libZoomResetBtn) els.libZoomResetBtn.onclick = () => window.applyLibraryZoom(1);
@@ -2173,6 +2333,14 @@ async function init() {
       if (state.view === "reader") {
         e.preventDefault();
         window.setAiDrawerOpen(els.aiDrawer.classList.contains("collapsed"), true);
+      }
+      return;
+    }
+    if (k === "g" || k === "G") {
+      if (state.view === "reader" && els.pageJumpInput) {
+        e.preventDefault();
+        els.pageJumpInput.focus();
+        els.pageJumpInput.select();
       }
       return;
     }

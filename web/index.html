@@ -9,7 +9,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script>try{if(localStorage.getItem("smartbook_theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(_){}</script>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <!-- Unified Glass Topbar -->
@@ -23,7 +23,7 @@
         <span class="brand-badge">SB</span>
         <div>
           <div class="brand-title" id="brandTitle">SmartBook Studio</div>
-          <div class="brand-sub" id="brandSub">Zotero + AI Library · v1.9.2</div>
+          <div class="brand-sub" id="brandSub">Zotero + AI Library · v1.10.0</div>
         </div>
       </div>
       <select id="chapterSelect" class="chapter-select hidden" title="Select Chapter"></select>
@@ -263,10 +263,17 @@
           <button id="nextChBtn" class="pager-btn">Next Section →</button>
         </div>
       </main>
-      <div id="readerZoomBar" class="reader-zoom-bar app-zoom-bar" dir="ltr" title="بزرگ‌نمایی و کوچک‌نمایی متن و شکل‌ها (Ctrl+ / Ctrl- / Ctrl+Scroll)">
-        <button id="zoomOutBtn" type="button" class="zoom-step-btn" title="کوچک‌نمایی (Ctrl+-)">−</button>
-        <button id="zoomResetBtn" type="button" class="zoom-pct-btn" title="اندازه اصلی (Ctrl+0)">100%</button>
-        <button id="zoomInBtn" type="button" class="zoom-step-btn" title="بزرگ‌نمایی (Ctrl++)">+</button>
+      <div id="readerFloatHud" class="reader-float-hud" dir="ltr">
+        <div id="readerZoomBar" class="reader-zoom-bar app-zoom-bar" title="بزرگ‌نمایی و کوچک‌نمایی متن و شکل‌ها (Ctrl+ / Ctrl- / Ctrl+Scroll)">
+          <button id="zoomOutBtn" type="button" class="zoom-step-btn" title="کوچک‌نمایی (Ctrl+-)">−</button>
+          <button id="zoomResetBtn" type="button" class="zoom-pct-btn" title="اندازه اصلی (Ctrl+0)">100%</button>
+          <button id="zoomInBtn" type="button" class="zoom-step-btn" title="بزرگ‌نمایی (Ctrl++)">+</button>
+        </div>
+        <form id="pageJumpForm" class="page-jump-pill" dir="rtl" title="رفتن مستقیم به شماره صفحه کتاب (Ctrl+G)">
+          <span class="page-jump-lbl">ص</span>
+          <input id="pageJumpInput" type="text" inputmode="numeric" placeholder="صفحه..." autocomplete="off" />
+          <button id="pageJumpBtn" type="submit" class="zoom-step-btn" title="برو به صفحه">↵</button>
+        </form>
       </div>
     </div>
 
@@ -588,6 +595,6 @@
     <div class="lightbox-hint">اسکرول ماوس: بزرگنمایی · کشیدن با ماوس: جابه‌جایی · دوبار کلیک: زوم سریع · Esc: بستن</div>
   </div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
