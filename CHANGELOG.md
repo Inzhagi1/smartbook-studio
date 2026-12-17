@@ -9,6 +9,15 @@
 
 ---
 
+## &rlm;[1.12.4] — 2026-12-17
+
+### 🐛 رفع اشکالات
+- **اصلاح نمادهای صفحهٔ ۱۱۶ و خطاهای باقیماندهٔ OCR در کتاب NMR:**
+  - اصلاح <code dir="ltr">valence angle 6 (HCC)</code> ← <code dir="ltr">valence angle θ (HCC)</code> و <code dir="ltr">(/?cc)</code> ← <code dir="ltr">(R_CC)</code> با قالب‌بندی ۴خطی مطابق کتاب در صفحهٔ ۱۱۶.
+  - اصلاح <code dir="ltr">φ</code> (<code dir="ltr">cf)</code>، <code dir="ltr">(f></code>، <code dir="ltr">(/></code>)، پروتون‌های <code dir="ltr">Hc</code> و <code dir="ltr">Hd</code> در <code dir="ltr">benzonorbornene</code>، اصلاح تبدیل اشتباه <code dir="ltr">li ← U</code> (<code dir="ltr">couplings</code>، <code dir="ltr">cyclic</code>، <code dir="ltr">allylic</code>، <code dir="ltr">equilibrium</code>، <code dir="ltr">applied</code>، <code dir="ltr">intelligence</code>) و افزودن قوانین پیشگیرانه در <code dir="ltr">pdf_ingestor.py</code>.
+
+---
+
 ## &rlm;[1.12.3] — 2026-12-17
 
 ### 🐛 رفع اشکالات

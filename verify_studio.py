@@ -460,6 +460,8 @@ def run_all() -> None:
             assert st_ch6 == 200
             p114_txt = " ".join(b.get("text", "") for b in ch6_res.get("blocks", []) if b.get("book_page") == 114)
             assert "JHD" in p114_txt and "/HD" not in p114_txt and "JHH = 6.55 JHD (27)" in p114_txt, f"Bad p114 OCR: {p114_txt[:300]}"
+            p116_txt = " ".join(b.get("text", "") for b in ch6_res.get("blocks", []) if b.get("book_page") == 116)
+            assert "valence angle θ (HCC)" in p116_txt and "(RCC)" in p116_txt and "/?cc" not in p116_txt, f"Bad p116 OCR: {p116_txt[:300]}"
 
             page.locator("#liveVoiceTopBtn").click()
             page.wait_for_selector("#liveVoiceModal:not(.hidden)")
