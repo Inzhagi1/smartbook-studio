@@ -665,7 +665,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.9.1";
+  els.brandSub.textContent = "Zotero + AI Library · v1.9.2";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -823,8 +823,21 @@ function renderActiveChapter() {
       const img = document.createElement("img");
       img.src = `/books/${encodeURIComponent(state.activeBook.id)}/${b.img}`;
       if (b.w && b.h) {
-        img.style.width = `${b.w}px`;
+        // b.w is raw PDF points (72 dpi); scale up cleanly to match 16.5px screen reading width
+        const isTableOrWide = b.kind === "table" || b.w >= 190;
+        const desiredW = isTableOrWide
+          ? Math.min(640, Math.max(460, Math.round(b.w * 1.9)))
+          : Math.min(640, Math.round(b.w * 1.75));
+        img.style.width = `${desiredW}px`;
         img.style.aspectRatio = `${b.w} / ${b.h}`;
+        img.onload = () => {
+          if (img.naturalWidth > 0) {
+            const sharpCap = Math.max(Math.round(b.w * 1.35), img.naturalWidth);
+            if (desiredW > sharpCap) img.style.width = `${sharpCap}px`;
+          }
+        };
+      } else {
+        img.style.width = "min(100%, 560px)";
       }
       img.alt = `${b.kind === "table" ? "Table" : "Graphic"} on page ${b.book_page}`;
       img.title = "برای بزرگنمایی یا ارسال به ندای کتاب کلیک کنید";
