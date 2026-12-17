@@ -317,11 +317,12 @@ def run_all() -> None:
             page.locator("#moreMenuBtn").click()
             page.wait_for_selector("#refreshAppBtn")
             assert page.locator("#refreshAppBtn").is_visible()
-            with page.expect_navigation(wait_until="networkidle"):
+            with page.expect_navigation(wait_until="load"):
                 page.locator("#refreshAppBtn").click()
             page.wait_for_selector("#ch04_b_0004")
             page.wait_for_selector("#chatHistoryBar:not(.hidden)")
             page.wait_for_selector("#chatMessages .empty-hint, #chatMessages .memory-divider")
+            page.wait_for_timeout(150)
             assert page.locator("#loadChapterHistoryBtn").is_visible()
 
             # Verify Reply Popover & Telegram-style click-to-jump reply quote
@@ -339,8 +340,7 @@ def run_all() -> None:
                 s.addRange(r);
             }""")
             page.locator("#chatMessages").dispatch_event("mouseup")
-            page.wait_for_timeout(100)
-            assert not page.locator("#replyPopover").evaluate("e => e.classList.contains('hidden')")
+            page.wait_for_selector("#replyPopover:not(.hidden)")
             page.locator("#replyQuoteBtn").click()
             assert not page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
             # Test building a user bubble with reply quote & jumping back to target AI bubble

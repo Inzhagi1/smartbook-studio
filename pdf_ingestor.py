@@ -609,7 +609,15 @@ def ingest_pdf(
                         elif re.match(r"^\d+\.\d+\.\d+\.?\s+\S+", j_plain) and len(j_plain) < 125:
                             kind = "h3"
                             new_sec = j_plain
-                        elif (re.match(r"^\d+\.\d+\.?\s+[A-Za-z\u0600-\u06FF]", j_plain) and len(j_plain) < 120) or (avg_sz >= 13.0 and len(j_plain) < 120):
+                        elif (
+                            re.match(r"^\d+\.\d+\.?\s+[A-Z\u0600-\u06FF]", j_plain)
+                            and not re.match(
+                                r"^\d+(?:\.\d+)?\s*(?:Hz|MHz|kHz|ppm|ppb|nm|cm|mm|mol|kcal|kJ|eV|mg|kg|mL|g|L|s|K|%|in|of|for|at|and|or|to|the|with)\b",
+                                j_plain,
+                                re.I,
+                            )
+                            and len(j_plain) < 120
+                        ) or (avg_sz >= 13.0 and len(j_plain) < 120):
                             kind = "h2"
                             new_sec = j_plain
                         elif 11.4 <= avg_sz < 13.0 and len(j_plain) < 110 and is_all_bold:
