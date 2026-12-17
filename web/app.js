@@ -502,7 +502,7 @@ function renderBooksGrid() {
         <span>${b.total_chapters} فصل</span>
         <span>${b.total_pages} صفحه</span>
         <span>${b.total_graphics} شکل</span>
-        <span>⏱️ ${escHtml(formatStudyDuration(b.study_seconds || 0))}</span>
+        <span>⏱️ ${escHtml(formatStudyDuration(getEffectiveStudySeconds(b)))}</span>
       </div>
       ${tagsHtml ? `<div class="chip-row">${tagsHtml}</div>` : ""}
       <div class="book-card-actions">
@@ -538,7 +538,7 @@ function renderInspector() {
   els.inspStatusBadge.className = `status-pill ${b.status}`;
   els.inspStatusBadge.textContent = statusLabel(b.status);
   els.inspStarBtn.textContent = Number(b.starred) ? "⭐" : "☆";
-  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول · ⏱️ مطالعه: ${formatStudyDuration(b.study_seconds || 0)}`;
+  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول · ⏱️ مطالعه: ${formatStudyDuration(getEffectiveStudySeconds(b))}`;
   els.inspIsbn.value = b.isbn || "";
   els.inspIsbnMsg.textContent = "";
   els.inspTitle.value = b.title || "";
@@ -576,9 +576,48 @@ function _saveResumeState() {
 
 const studyTimer = {
   lastActivityTs: Date.now(),
-  pendingSeconds: 0,
   flushing: false,
+  retryAfterTs: 0,
 };
+
+function _getPendingStudyMap() {
+  try {
+    const raw = localStorage.getItem("smartbook_pending_study");
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function _setPendingStudyMap(map) {
+  try {
+    localStorage.setItem("smartbook_pending_study", JSON.stringify(map));
+  } catch (_) {}
+}
+
+function _addPendingStudySec(bookId, sec = 1) {
+  if (!bookId || sec <= 0) return 0;
+  const m = _getPendingStudyMap();
+  m[bookId] = Math.max(0, Math.floor(Number(m[bookId] || 0) + sec));
+  _setPendingStudyMap(m);
+  return m[bookId];
+}
+
+function _consumePendingStudySec(bookId, sent) {
+  if (!bookId || sent <= 0) return;
+  const m = _getPendingStudyMap();
+  const rem = Math.max(0, Math.floor(Number(m[bookId] || 0) - sent));
+  if (rem > 0) m[bookId] = rem;
+  else delete m[bookId];
+  _setPendingStudyMap(m);
+}
+
+function getEffectiveStudySeconds(book) {
+  if (!book) return 0;
+  const pending = Math.floor(Number(_getPendingStudyMap()[book.id] || 0));
+  return Math.max(0, Math.floor(Number(book.study_seconds || 0)) + pending);
+}
 
 function formatStudyDuration(totalSeconds) {
   const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -614,7 +653,7 @@ function renderStudyTimeBadge() {
     els.studyTimeBadge.classList.add("hidden");
     return;
   }
-  const sec = Number(state.activeBook.study_seconds || 0);
+  const sec = getEffectiveStudySeconds(state.activeBook);
   const active = isStudyCountingActive();
   els.studyTimeBadge.classList.remove("hidden");
   els.studyTimeBadge.classList.toggle("active", active);
@@ -624,30 +663,41 @@ function renderStudyTimeBadge() {
 
 async function flushStudyTime(bookId = "", keepalive = false) {
   const bid = bookId || state.activeBook?.id || "";
-  const delta = Math.floor(studyTimer.pendingSeconds);
-  if (!bid || delta <= 0 || studyTimer.flushing) return;
-  studyTimer.pendingSeconds = 0;
+  const pendingMap = _getPendingStudyMap();
+  const totalPending = Math.floor(Number(pendingMap[bid] || 0));
+  if (!bid || totalPending <= 0 || studyTimer.flushing) return;
+  if (!keepalive && Date.now() < studyTimer.retryAfterTs) return;
+  const chunk = Math.min(totalPending, 300);
   studyTimer.flushing = true;
   try {
     const res = await fetch("/api/study-time", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ book_id: bid, seconds: delta }),
+      body: JSON.stringify({ book_id: bid, seconds: chunk }),
       keepalive: Boolean(keepalive),
     });
-    if (res.ok && !keepalive) {
-      const data = await res.json();
-      if (typeof data.study_seconds === "number") {
-        const b = state.books.find((x) => x.id === bid);
-        if (b) b.study_seconds = data.study_seconds;
-        if (state.activeBook && state.activeBook.id === bid) {
-          state.activeBook.study_seconds = data.study_seconds;
-          renderStudyTimeBadge();
+    if (res.ok) {
+      _consumePendingStudySec(bid, chunk);
+      studyTimer.retryAfterTs = 0;
+      if (!keepalive) {
+        const data = await res.json();
+        if (typeof data.study_seconds === "number") {
+          const b = state.books.find((x) => x.id === bid);
+          if (b) b.study_seconds = data.study_seconds;
+          if (state.activeBook && state.activeBook.id === bid) {
+            state.activeBook.study_seconds = data.study_seconds;
+            renderStudyTimeBadge();
+          }
+        }
+        if ((_getPendingStudyMap()[bid] || 0) > 0) {
+          setTimeout(() => flushStudyTime(bid, false), 150);
         }
       }
+    } else {
+      studyTimer.retryAfterTs = Date.now() + 30000;
     }
   } catch (_) {
-    studyTimer.pendingSeconds += delta;
+    studyTimer.retryAfterTs = Date.now() + 30000;
   } finally {
     studyTimer.flushing = false;
   }
@@ -668,7 +718,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.10.0";
+  els.brandSub.textContent = "Zotero + AI Library · v1.10.1";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -1741,7 +1791,7 @@ function buildProfileAndQuotaHtml(snap) {
   const explained = Array.isArray(prof.already_explained) ? prof.already_explained : [];
   const focus = Array.isArray(prof.focus_areas) ? prof.focus_areas : [];
 
-  const totalStudySec = (state.books || []).reduce((acc, b) => acc + Number(b.study_seconds || 0), 0);
+  const totalStudySec = (state.books || []).reduce((acc, b) => acc + getEffectiveStudySeconds(b), 0);
   let pHtml = "";
   if (totalStudySec > 0) pHtml += `<div><strong>⏱️ مجموع زمان مطالعه کل کتابخانه:</strong> ${escHtml(formatStudyDuration(totalStudySec))}</div>`;
   if (prof.recent_summary) pHtml += `<div><strong>مسیر فعلی:</strong> ${escHtml(prof.recent_summary)}</div>`;
@@ -2121,12 +2171,9 @@ async function init() {
       renderStudyTimeBadge();
       return;
     }
-    state.activeBook.study_seconds = Number(state.activeBook.study_seconds || 0) + 1;
-    const bookInList = state.books.find((x) => x.id === state.activeBook.id);
-    if (bookInList) bookInList.study_seconds = state.activeBook.study_seconds;
-    studyTimer.pendingSeconds += 1;
+    const unsent = _addPendingStudySec(state.activeBook.id, 1);
     renderStudyTimeBadge();
-    if (studyTimer.pendingSeconds >= 15) {
+    if (unsent >= 15) {
       flushStudyTime(state.activeBook.id, false);
     }
   }, 1000);

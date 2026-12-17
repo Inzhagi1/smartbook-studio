@@ -72,6 +72,8 @@ def run_all() -> None:
     imported_book_id = ""
     ref_book_id = ""
     old_inbox = db.INBOX_PATH.read_text(encoding="utf-8") if db.INBOX_PATH.exists() else None
+    carey_before = db.get_book("carey_sundberg_part_a")
+    carey_study_snap = (int((carey_before or {}).get("study_seconds") or 0), int((carey_before or {}).get("last_studied_at") or 0))
 
     try:
         for _ in range(30):
@@ -515,7 +517,17 @@ def run_all() -> None:
             f"isbn_online={bool(isbn_online_title)} ref_bibtex_isbn=True errors={errs}"
         )
     finally:
-        # Clean up test books & restore pristine inbox
+        # Clean up test books & restore pristine inbox + Carey study_seconds
+        with db.DB_LOCK:
+            conn = db.get_conn()
+            try:
+                conn.execute(
+                    "UPDATE books SET study_seconds = ?, last_studied_at = ? WHERE id = 'carey_sundberg_part_a'",
+                    carey_study_snap,
+                )
+                conn.commit()
+            finally:
+                conn.close()
         for cleanup_id in (imported_book_id, ref_book_id):
             if cleanup_id:
                 try:
