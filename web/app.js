@@ -564,7 +564,7 @@ function showLibraryView() {
   els.chapterSelect.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.5.1";
+  els.brandSub.textContent = "Zotero + AI Library · v1.5.2";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -836,7 +836,7 @@ function renderActiveChapter() {
         tocLink.className = `toc-item lvl-${b.kind}`;
         tocLink.textContent = b.text;
         tocLink.onclick = () => {
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          scrollInsideContainer(els.readerScroll, el, "start", "smooth");
           document.querySelectorAll(".toc-item.active").forEach((x) => x.classList.remove("active"));
           tocLink.classList.add("active");
         };
@@ -881,7 +881,7 @@ async function jumpToBlock(bookId, chapterId, blockId) {
   if (target) {
     document.querySelectorAll(".search-active").forEach((x) => x.classList.remove("search-active"));
     target.classList.add("search-active");
-    target.scrollIntoView({ behavior: "instant", block: "center" });
+    scrollInsideContainer(els.readerScroll, target, "center", "auto");
   }
 }
 
@@ -998,6 +998,26 @@ function _normMatchKey(str) {
     .toLowerCase();
 }
 
+function scrollInsideContainer(container, targetEl, block = "center", behavior = "smooth") {
+  if (!container || !targetEl) return;
+  const cRect = container.getBoundingClientRect();
+  const tRect = targetEl.getBoundingClientRect();
+  const relTop = tRect.top - cRect.top + container.scrollTop;
+  let dest = relTop;
+  if (block === "center") {
+    dest = relTop - Math.max(20, (container.clientHeight - tRect.height) / 2);
+  } else if (block === "start") {
+    dest = relTop - 14;
+  }
+  const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+  const clamped = Math.max(0, Math.min(maxScroll, dest));
+  try {
+    container.scrollTo({ top: clamped, behavior });
+  } catch (_) {
+    container.scrollTop = clamped;
+  }
+}
+
 function scrollToReplyTarget(targetMsgId, quoteText, sourceEl = null) {
   let targetEl = targetMsgId
     ? els.chatMessages.querySelector(`.msg-ai[data-msg-id="${CSS.escape(targetMsgId)}"]`)
@@ -1053,15 +1073,10 @@ function scrollToReplyTarget(targetMsgId, quoteText, sourceEl = null) {
 
   if (!targetEl) return;
 
-  // Scroll #chatMessages container directly (more reliable than scrollIntoView inside nested flex)
-  const container = els.chatMessages;
-  const targetTop = Math.max(0, targetEl.offsetTop - container.offsetTop - Math.max(24, (container.clientHeight - targetEl.offsetHeight) / 2));
-  try {
-    container.scrollTo({ top: targetTop, behavior: "smooth" });
-  } catch (_) {
-    container.scrollTop = targetTop;
-  }
-  targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  // Scroll strictly inside #chatMessages without ever triggering ancestor/body scrolling
+  scrollInsideContainer(els.chatMessages, targetEl, "center", "smooth");
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
   targetEl.classList.remove("reply-target-flash");
   void targetEl.offsetWidth;
   targetEl.classList.add("reply-target-flash");

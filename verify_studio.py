@@ -278,6 +278,7 @@ def run_all() -> None:
             page.wait_for_timeout(120)
             assert page.locator(".msg-ai[data-msg-id='ai_test_target']").evaluate("e => e.classList.contains('reply-target-flash')")
             # Also verify fallback jump when quote contains duplicated legacy KaTeX MathML chars
+            # AND confirm outer viewport/topbar never scrolls or breaks layout even with tall overflow
             page.evaluate("""() => {
                 const box = document.getElementById('chatMessages');
                 const ai = document.createElement('div');
@@ -286,14 +287,41 @@ def run_all() -> None:
                 ai.innerHTML = '<div class="ai-ans-body">' + renderMarkdownWithMath('الکترون‌های پیوند $C-H_a$ را کمی به سمت خود «قطبی» (Polarize) می‌کند.') + '</div>';
                 applyKatex(ai.querySelector('.ai-ans-body'));
                 box.appendChild(ai);
+                for (let i = 0; i < 6; i++) {
+                    const pad = document.createElement('div');
+                    pad.className = 'msg-bubble msg-ai';
+                    pad.innerHTML = '<div class="ai-ans-body"><p>پاراگراف کمکی برای ایجاد اسکرول بلند در کانتینر چت ' + i + '.</p></div>';
+                    box.appendChild(pad);
+                }
                 const ub = document.createElement('div');
                 ub.className = 'msg-bubble msg-user';
                 ub.appendChild(buildUserBubbleContent('چرا؟', 'الکترون‌های پیوند 𝐶 − 𝐻 𝑎 C−H a \\u200b را کمی به سمت خود «قطبی» (Polarize) می‌کند.', ''));
                 box.appendChild(ub);
+                box.scrollTop = box.scrollHeight;
             }""")
             page.locator("#chatMessages .user-reply-quote").last.click()
-            page.wait_for_timeout(120)
+            page.wait_for_timeout(450)
             assert page.locator(".msg-ai[data-msg-id='ai_legacy_katex']").evaluate("e => e.classList.contains('reply-target-flash')")
+            layout_check = page.evaluate("""() => {
+                const topbar = document.querySelector('header.topbar').getBoundingClientRect();
+                const tabs = document.querySelector('.drawer-tabs').getBoundingClientRect();
+                const chat = document.getElementById('chatMessages').getBoundingClientRect();
+                const tgt = document.querySelector(".msg-ai[data-msg-id='ai_legacy_katex']").getBoundingClientRect();
+                return {
+                    docScroll: document.documentElement.scrollTop,
+                    bodyScroll: document.body.scrollTop,
+                    readerScroll: document.getElementById('readerView').scrollTop,
+                    drawerScroll: document.getElementById('aiDrawer').scrollTop,
+                    topbarTop: topbar.top,
+                    topbarBottom: topbar.bottom,
+                    tabsTop: tabs.top,
+                    tgtInsideChat: (tgt.top >= chat.top - 8 && tgt.bottom <= chat.bottom + 8),
+                };
+            }""")
+            assert layout_check["docScroll"] == 0 and layout_check["bodyScroll"] == 0, f"Document/body scrolled: {layout_check}"
+            assert layout_check["readerScroll"] == 0 and layout_check["drawerScroll"] == 0, f"Outer wrapper scrolled: {layout_check}"
+            assert abs(layout_check["topbarTop"]) <= 1.0 and layout_check["tabsTop"] >= layout_check["topbarBottom"] - 1.0, f"Topbar/tabs displaced: {layout_check}"
+            assert layout_check["tgtInsideChat"], f"Target bubble not scrolled cleanly into #chatMessages: {layout_check}"
             page.locator("#clearReplyBtn").click()
             assert page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
 
