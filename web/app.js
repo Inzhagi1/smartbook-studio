@@ -561,6 +561,8 @@ function renderInspector() {
   }
 }
 
+const _BOOK_ASSET_BUST = String(Date.now());
+const _bookAssetUrl = (bookId, relPath) => `/books/${encodeURIComponent(bookId)}/${relPath}?v=${_BOOK_ASSET_BUST}`;
 let _isRestoringPosition = false;
 let _restoreCancelFn = null;
 
@@ -925,7 +927,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.6";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.7";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -966,7 +968,7 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "", opts 
   els.searchInput.placeholder = `Search in library or '${book.title.slice(0, 20)}...'`;
 
   const [idxRes, notesRes] = await Promise.all([
-    fetch(`/books/${encodeURIComponent(book.id)}/book_index.json`),
+    fetch(_bookAssetUrl(book.id, "book_index.json")),
     fetch(`/api/notes?book_id=${encodeURIComponent(book.id)}`),
   ]);
   const idxData = await idxRes.json();
@@ -1044,7 +1046,7 @@ async function loadChapter(chapterId, scrollToTop = true) {
   els.bookContent.innerHTML = `<div class="loading-box">Loading ${escHtml(state.activeChapterTitle)}...</div>`;
 
   const [chRes, hlRes] = await Promise.all([
-    fetch(`/books/${encodeURIComponent(state.activeBook.id)}/chapters/${encodeURIComponent(meta.id)}.json`),
+    fetch(_bookAssetUrl(state.activeBook.id, `chapters/${encodeURIComponent(meta.id)}.json`)),
     fetch(`/api/highlights?book_id=${encodeURIComponent(state.activeBook.id)}&chapter_id=${encodeURIComponent(meta.id)}`),
   ]);
   const chData = await chRes.json();
@@ -1107,8 +1109,9 @@ function renderActiveChapter() {
       el.textContent = b.html;
     } else if (b.kind === "graphic" || b.kind === "table") {
       el.className = "blk-graphic";
+      const imgSrc = _bookAssetUrl(state.activeBook.id, b.img);
       const img = document.createElement("img");
-      img.src = `/books/${encodeURIComponent(state.activeBook.id)}/${b.img}`;
+      img.src = imgSrc;
       if (b.w && b.h) {
         // b.w is raw PDF points (72 dpi); scale up cleanly to match 16.5px screen reading width
         const isTableOrWide = b.kind === "table" || b.w >= 190;
@@ -1129,7 +1132,6 @@ function renderActiveChapter() {
       img.alt = `${b.kind === "table" ? "Table" : "Graphic"} on page ${b.book_page}`;
       img.title = "برای بزرگنمایی یا ارسال به ندای کتاب کلیک کنید";
 
-      const imgSrc = `/books/${encodeURIComponent(state.activeBook.id)}/${b.img}`;
       const lbTitle = `${b.kind === "table" ? "جدول" : "شکل / فرمول"} · صفحه ${b.book_page}`;
       const figureCtxText = getSurroundingContext(b.id);
 
@@ -1386,7 +1388,7 @@ async function goToBookPage(rawPage) {
     let pdfFallbackCh = hitChId;
     const fetched = await Promise.all(ordered.map(async (c) => {
       try {
-        const res = await fetch(`/books/${encodeURIComponent(state.activeBook.id)}/chapters/${encodeURIComponent(c.id)}.json`);
+        const res = await fetch(_bookAssetUrl(state.activeBook.id, `chapters/${encodeURIComponent(c.id)}.json`));
         if (!res.ok) return { chId: c.id, blocks: [] };
         const data = await res.json();
         return { chId: c.id, blocks: data.blocks || [] };

@@ -462,6 +462,7 @@ def run_all() -> None:
             assert "JHD" in p114_txt and "/HD" not in p114_txt and "JHH = 6.55 JHD (27)" in p114_txt, f"Bad p114 OCR: {p114_txt[:300]}"
             p116_txt = " ".join(b.get("text", "") for b in ch6_res.get("blocks", []) if b.get("book_page") == 116)
             assert "valence angle θ (HCC)" in p116_txt and "(RCC)" in p116_txt and "/?cc" not in p116_txt, f"Bad p116 OCR: {p116_txt[:300]}"
+            assert "when the dihedral angle is φ = 0° and when it is φ = 180°." in p116_txt and "(/>" not in p116_txt and "</)" not in p116_txt, f"Bad p116 phi merge: {p116_txt[:400]}"
             p115_blks = [b for b in ch6_res.get("blocks", []) if b.get("book_page") == 115]
             p115_txt = " ".join(b.get("text", "") for b in p115_blks)
             assert "(a) 3Jcis vicinal coupling constant" in p115_txt and "(b) 3Jtrans vicinal coupling constant" in p115_txt, f"Bad p115 split: {p115_txt[:300]}"
