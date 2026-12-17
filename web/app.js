@@ -518,7 +518,7 @@ function renderBooksGrid() {
     };
     const openOrAttach = () => b.status === "reference_only"
       ? openImportModal(b)
-      : openBook(b.id, b.progress_chapter_id, b.progress_block_id);
+      : openBook(b.id, b.progress_chapter_id, b.progress_block_id, { resumeBook: true });
     card.ondblclick = openOrAttach;
     card.querySelector(".card-open-btn").onclick = openOrAttach;
     card.querySelector(".card-agy-btn").onclick = () => openAgyModal(b.id);
@@ -616,21 +616,93 @@ function _syncReaderZoomLayout() {
   if (els.zoomResetBtn) els.zoomResetBtn.textContent = `${Math.round(z * 100)}%`;
 }
 
-function _saveResumeState(overrideBlockId = "", overrideBookPage = "") {
+let _progressDbTimer = null;
+let _lastDbProgSent = "";
+
+function _getBookProgressMap() {
+  try {
+    const raw = localStorage.getItem("smartbook_book_progress");
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function _getSavedBookProgress(bookId) {
+  if (!bookId) return null;
+  const map = _getBookProgressMap();
+  return map[bookId] || null;
+}
+
+function _persistBookProgressDb(syncNow = false, bookId = "", chapterId = "", blockId = "") {
+  const bid = bookId || state.activeBook?.id || "";
+  const chId = chapterId || state.activeChapterId || "";
+  const blkId = blockId || _getSavedBookProgress(bid)?.blockId || state.activeBook?.progress_block_id || "";
+  if (!bid || !chId) return;
+  const sig = `${bid}|${chId}|${blkId}`;
+  if (sig === _lastDbProgSent && !syncNow) return;
+  const send = () => {
+    _lastDbProgSent = sig;
+    fetch("/api/books/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: bid, progress_chapter_id: chId, progress_block_id: blkId }),
+      keepalive: !!syncNow,
+    }).catch(() => {});
+  };
+  if (syncNow) {
+    clearTimeout(_progressDbTimer);
+    send();
+  } else {
+    clearTimeout(_progressDbTimer);
+    _progressDbTimer = setTimeout(send, 900);
+  }
+}
+
+function _saveResumeState(overrideBlockId = "", overrideBookPage = "", syncDbNow = false) {
   if (_isRestoringPosition) return;
   try {
     const anchor = _getReaderScrollAnchor();
-    localStorage.setItem("smartbook_resume_state", JSON.stringify({
+    const blockId = overrideBlockId || anchor?.blockId || "";
+    const offsetFrac = overrideBlockId ? 0 : (anchor?.offsetFrac ?? 0);
+    const bookPage = overrideBookPage || anchor?.bookPage || els.pageJumpInput?.placeholder || "";
+    const scrollTop = Math.round(els.readerScroll?.scrollTop || 0);
+    const snap = {
       view: state.view,
       bookId: state.activeBook?.id || "",
       chapterId: state.activeChapterId || "",
-      blockId: overrideBlockId || anchor?.blockId || "",
-      offsetFrac: overrideBlockId ? 0 : (anchor?.offsetFrac ?? 0),
-      bookPage: overrideBookPage || anchor?.bookPage || els.pageJumpInput?.placeholder || "",
-      scrollTop: Math.round(els.readerScroll?.scrollTop || 0),
+      blockId,
+      offsetFrac,
+      bookPage,
+      scrollTop,
       selectedBookId: state.selectedBookId || "",
       ts: Date.now(),
-    }));
+    };
+    localStorage.setItem("smartbook_resume_state", JSON.stringify(snap));
+    if (state.view === "reader" && snap.bookId && snap.chapterId) {
+      const map = _getBookProgressMap();
+      map[snap.bookId] = {
+        bookId: snap.bookId,
+        chapterId: snap.chapterId,
+        blockId,
+        offsetFrac,
+        bookPage,
+        scrollTop,
+        ts: snap.ts,
+      };
+      localStorage.setItem("smartbook_book_progress", JSON.stringify(map));
+      if (state.activeBook) {
+        state.activeBook.progress_chapter_id = snap.chapterId;
+        if (blockId) state.activeBook.progress_block_id = blockId;
+      }
+      const inList = state.books.find((x) => x.id === snap.bookId);
+      if (inList) {
+        inList.progress_chapter_id = snap.chapterId;
+        if (blockId) inList.progress_block_id = blockId;
+      }
+      _persistBookProgressDb(syncDbNow, snap.bookId, snap.chapterId, blockId);
+    }
   } catch (_) {}
 }
 
@@ -823,7 +895,11 @@ async function flushStudyTime(bookId = "", keepalive = false) {
 }
 
 function showLibraryView() {
-  if (state.activeBook?.id) flushStudyTime(state.activeBook.id, true);
+  if (state.activeBook?.id) {
+    if (_restoreCancelFn) _restoreCancelFn();
+    _saveResumeState("", "", true);
+    flushStudyTime(state.activeBook.id, true);
+  }
   state.view = "library";
   _saveResumeState();
   els.libraryView.classList.remove("hidden");
@@ -837,7 +913,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.2";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.3";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -849,6 +925,7 @@ function showLibraryView() {
 async function openBook(bookId, preferredChId = "", preferredBlockId = "", opts = {}) {
   if (_restoreCancelFn && !opts.restoreState) _restoreCancelFn();
   if (state.activeBook?.id && state.activeBook.id !== bookId) {
+    _saveResumeState("", "", true);
     await flushStudyTime(state.activeBook.id, true);
   }
   const book = state.books.find((x) => x.id === bookId) || (await (await fetch("/api/library")).json()).books.find((x) => x.id === bookId);
@@ -887,16 +964,32 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "", opts 
   state.notes = notesData.notes || [];
   renderChapterNav();
 
-  const targetCh = preferredChId && state.chaptersMeta.some((c) => c.id === preferredChId)
-    ? preferredChId
-    : (book.progress_chapter_id && state.chaptersMeta.some((c) => c.id === book.progress_chapter_id)
-      ? book.progress_chapter_id
-      : (state.chaptersMeta[0] ? state.chaptersMeta[0].id : ""));
+  const hasCh = (cid) => !!cid && state.chaptersMeta.some((c) => c.id === cid);
+  const savedProg = _getSavedBookProgress(book.id);
+  const targetCh = hasCh(opts.restoreState?.chapterId)
+    ? opts.restoreState.chapterId
+    : (hasCh(preferredChId)
+      ? preferredChId
+      : (opts.resumeBook && hasCh(savedProg?.chapterId)
+        ? savedProg.chapterId
+        : (hasCh(book.progress_chapter_id)
+          ? book.progress_chapter_id
+          : (state.chaptersMeta[0] ? state.chaptersMeta[0].id : ""))));
+
+  let resumeAnchor = opts.restoreState || null;
+  if (!resumeAnchor && opts.resumeBook && targetCh) {
+    if (savedProg && savedProg.chapterId === targetCh && (!preferredBlockId || savedProg.blockId === preferredBlockId) && (savedProg.blockId || savedProg.bookPage || savedProg.scrollTop)) {
+      resumeAnchor = savedProg;
+    } else if (preferredBlockId) {
+      resumeAnchor = { bookId: book.id, chapterId: targetCh, blockId: preferredBlockId, offsetFrac: 0 };
+    }
+  }
 
   if (targetCh) {
-    await loadChapter(targetCh, !preferredBlockId && !opts.restoreState);
-    if (opts.restoreState) {
-      _restoreReaderPosition(opts.restoreState);
+    if (resumeAnchor) _isRestoringPosition = true;
+    await loadChapter(targetCh, !preferredBlockId && !resumeAnchor);
+    if (resumeAnchor) {
+      _restoreReaderPosition(resumeAnchor);
     } else if (preferredBlockId) {
       await jumpToBlock(book.id, targetCh, preferredBlockId);
     }
@@ -957,12 +1050,11 @@ async function loadChapter(chapterId, scrollToTop = true) {
   if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
   loadBookChatHistory(state.activeBook.id, meta.id);
 
-  // Save reading progress gently in DB
-  fetch("/api/books/update", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: state.activeBook.id, progress_chapter_id: meta.id }),
-  }).catch(() => {});
+  // Save reading progress gently in DB without clobbering block progress when resuming
+  if (scrollToTop && !_isRestoringPosition) {
+    const firstBlk = state.blocks[0]?.id || "";
+    _persistBookProgressDb(false, state.activeBook.id, meta.id, firstBlk);
+  }
 }
 
 function applyHighlightsToHtml(htmlStr, blockId) {
@@ -1335,7 +1427,7 @@ async function goToBookPage(rawPage) {
       els.pageJumpInput.placeholder = String(hit.block.book_page ?? targetStr);
       els.pageJumpInput.blur();
     }
-    _saveResumeState(hit.block.id, String(hit.block.book_page ?? targetStr));
+    _saveResumeState(hit.block.id, String(hit.block.book_page ?? targetStr), true);
     setTimeout(() => targetEl.classList.remove("search-active"), 2400);
   } else if (els.pageJumpInput) {
     els.pageJumpInput.placeholder = String(hit.block.book_page ?? targetStr);
@@ -2323,7 +2415,7 @@ async function init() {
   if (els.refreshAppBtn) {
     els.refreshAppBtn.onclick = () => {
       flushStudyTime("", true);
-      _saveResumeState();
+      _saveResumeState("", "", true);
       const u = new URL(window.location.href);
       u.searchParams.set("v", String(Date.now()));
       window.location.replace(u.toString());
@@ -2340,14 +2432,14 @@ async function init() {
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      _saveResumeState();
+      _saveResumeState("", "", true);
       flushStudyTime("", true);
     } else touchStudyActivity();
     renderStudyTimeBadge();
   });
-  window.addEventListener("beforeunload", () => _saveResumeState());
+  window.addEventListener("beforeunload", () => _saveResumeState("", "", true));
   window.addEventListener("pagehide", () => {
-    _saveResumeState();
+    _saveResumeState("", "", true);
     flushStudyTime("", true);
   });
   setInterval(() => {
@@ -2405,7 +2497,7 @@ async function init() {
     const b = state.books.find((x) => x.id === state.selectedBookId);
     if (!b) return;
     if (b.status === "reference_only") openImportModal(b);
-    else openBook(b.id, b.progress_chapter_id, b.progress_block_id);
+    else openBook(b.id, b.progress_chapter_id, b.progress_block_id, { resumeBook: true });
   };
   els.inspAgyBtn.onclick = () => openAgyModal(state.selectedBookId);
   els.agyTopBtn.onclick = () => openAgyModal(state.activeBook ? state.activeBook.id : state.selectedBookId);

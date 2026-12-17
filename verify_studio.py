@@ -577,7 +577,27 @@ def run_all() -> None:
             }""")
             assert after_ref["page"] == "114" and after_ref["ph"] == "114", f"Refresh drifted off p114! before={before_ref} after={after_ref}"
             assert after_ref["zoom"] == 1.2, f"Zoom lost on refresh: {after_ref}"
-            page.evaluate("() => { window.applyReaderZoom(1); localStorage.removeItem('smartbook_resume_state'); }")
+
+            # Now return to Library and click «مطالعه» on the Balci card -> must resume directly at p114!
+            page.locator("#backToLibBtn").click()
+            page.wait_for_selector("#libraryView:not(.hidden)")
+            balci_card = page.locator('.book-card[data-book-id="basic_1h_and_13c_nmr_spe_efc1dc"]')
+            balci_card.wait_for(state="visible")
+            balci_card.locator(".card-open-btn").click()
+            page.wait_for_selector("#readerView:not(.hidden)", timeout=15000)
+            page.wait_for_selector("#ch06_b_0231", timeout=15000)
+            page.wait_for_timeout(1000)
+            resumed_card = page.evaluate("""() => {
+                const ph = document.getElementById('pageJumpInput')?.placeholder || '';
+                const a = _getReaderScrollAnchor();
+                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '' };
+            }""")
+            assert resumed_card["page"] == "114" and resumed_card["ph"] == "114", f"Read button did not resume p114: {resumed_card}"
+            _, _, lib_after = _req("/api/library")
+            balci_row = next((b for b in lib_after.get("books", []) if b["id"] == "basic_1h_and_13c_nmr_spe_efc1dc"), {})
+            assert balci_row.get("progress_chapter_id") == "ch06" and balci_row.get("progress_block_id"), f"DB progress missing: {balci_row}"
+
+            page.evaluate("() => { window.applyReaderZoom(1); localStorage.removeItem('smartbook_resume_state'); localStorage.removeItem('smartbook_book_progress'); }")
             browser.close()
 
         assert not errs, f"Playwright browser errors: {errs}"
