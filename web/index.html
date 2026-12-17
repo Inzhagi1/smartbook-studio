@@ -9,7 +9,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script>try{if(localStorage.getItem("smartbook_theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(_){}</script>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Unified Glass Topbar -->
@@ -23,7 +23,7 @@
         <span class="brand-badge">SB</span>
         <div>
           <div class="brand-title" id="brandTitle">SmartBook Studio</div>
-          <div class="brand-sub" id="brandSub">Zotero + AI Library · v1.6.0</div>
+          <div class="brand-sub" id="brandSub">Zotero + AI Library · v1.7.0</div>
         </div>
       </div>
       <select id="chapterSelect" class="chapter-select hidden" title="Select Chapter"></select>
@@ -133,8 +133,8 @@
     <aside id="inspectorPane" class="lib-inspector">
       <div id="inspectorEmpty" class="empty-hero" style="margin-top:40px;">
         <div class="empty-hero-icon">📖</div>
-        <div class="empty-hero-title">بازرس Zotero</div>
-        <div class="empty-hint">یک کتاب را از قفسه انتخاب کنید تا متادیتا، BibTeX، برچسب‌ها و خروجی جزوه/Anki را ببینید.</div>
+        <div class="empty-hero-title">مشخصات کتاب</div>
+        <div class="empty-hint">یک کتاب را انتخاب کنید.</div>
       </div>
 
       <div id="inspectorBody" class="inspector-body hidden">
@@ -187,26 +187,29 @@
           <span id="inspSavedMsg" class="settings-msg"></span>
         </div>
 
-        <div class="insp-section">
-          <div class="mem-sec-head">
-            <span>📑 استناد BibTeX</span>
-            <button id="copyBibtexBtn" class="mini-btn">📋 کپی</button>
+        <details class="insp-accordion">
+          <summary>⚙️ استناد BibTeX، خروجی و مدیریت</summary>
+          <div class="insp-section">
+            <div class="mem-sec-head">
+              <span>📑 استناد BibTeX</span>
+              <button id="copyBibtexBtn" class="mini-btn">📋 کپی</button>
+            </div>
+            <pre id="inspBibtex" class="bibtex-box" dir="ltr"></pre>
           </div>
-          <pre id="inspBibtex" class="bibtex-box" dir="ltr"></pre>
-        </div>
 
-        <div class="insp-section">
-          <div class="mem-sec-head"><span>🎓 خروجی یادداشت و مرور</span></div>
-          <div class="export-row">
-            <button id="exportMdBtn" class="mini-btn">📝 جزوه Markdown</button>
-            <button id="exportAnkiBtn" class="mini-btn">🃏 فلش‌کارت Anki</button>
-            <button id="exportBibBtn" class="mini-btn">📥 فایل .bib</button>
+          <div class="insp-section">
+            <div class="mem-sec-head"><span>🎓 خروجی یادداشت و مرور</span></div>
+            <div class="export-row">
+              <button id="exportMdBtn" class="mini-btn">📝 جزوه Markdown</button>
+              <button id="exportAnkiBtn" class="mini-btn">🃏 فلش‌کارت Anki</button>
+              <button id="exportBibBtn" class="mini-btn">📥 فایل .bib</button>
+            </div>
           </div>
-        </div>
 
-        <div class="insp-section" style="border-color:rgba(220,38,38,0.18);">
-          <button id="inspDeleteBtn" class="mini-btn danger-btn" style="width:100%">🗑️ حذف کتاب از کتابخانه</button>
-        </div>
+          <div class="insp-section" style="border-color:rgba(220,38,38,0.18);">
+            <button id="inspDeleteBtn" class="mini-btn danger-btn" style="width:100%">🗑️ حذف کتاب از کتابخانه</button>
+          </div>
+        </details>
       </div>
     </aside>
   </div>
@@ -240,12 +243,8 @@
       <!-- AI Tab -->
       <div id="aiPanel" class="drawer-panel active">
         <div id="contextPreview" class="context-preview empty">
-          <div class="empty-hero">
-            <div class="empty-hero-icon">⚗️</div>
-            <div class="empty-hero-title">دستیار هوشمند مطالعه</div>
-            <div class="empty-hint">
-              متن انگلیسی را <strong>Select</strong> کنید، هایلایت رنگی بزنید، یا روی دکمه تحلیل شکل‌ها بزنید. همچنین می‌توانید روی متن پاسخ‌های هوش مصنوعی <strong>ریپلای</strong> بزنید.
-            </div>
+          <div class="empty-hero compact-hero">
+            <div class="empty-hint">متنی را <strong>Select</strong> کنید، روی شکل کلیک کنید، یا روی پاسخ‌ها <strong>ریپلای</strong> بزنید.</div>
           </div>
         </div>
 
@@ -551,6 +550,6 @@
     <div class="lightbox-hint">اسکرول ماوس: بزرگنمایی · کشیدن با ماوس: جابه‌جایی · دوبار کلیک: زوم سریع · Esc: بستن</div>
   </div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

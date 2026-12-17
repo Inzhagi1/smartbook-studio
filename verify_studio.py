@@ -238,6 +238,7 @@ def run_all() -> None:
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
             page.locator("#themeToggleBtn").click()
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light"
+            page.wait_for_timeout(240)
             card_cnt = page.locator(".book-card").count()
             assert card_cnt >= 2, f"Expected >=2 book cards, got {card_cnt}"
             assert "9 دقیقه" in page.locator(f'.book-card[data-book-id="{imported_book_id}"] .book-card-meta').inner_text()
@@ -248,6 +249,13 @@ def run_all() -> None:
             page.wait_for_selector("#ch04_b_0004")
             page.wait_for_selector("#studyTimeBadge:not(.hidden)")
             assert page.evaluate("() => formatStudyDuration(75) === '1 دقیقه' && formatStudyDuration(3725) === '1 ساعت و 2 دقیقه'")
+            topbar_fit = page.evaluate("""() => {
+                const sb = document.getElementById('studyTimeBadge').getBoundingClientRect();
+                const sc = document.querySelector('.topbar-center').getBoundingClientRect();
+                return { sbRight: sb.right, scLeft: sc.left };
+            }""")
+            assert topbar_fit["sbRight"] <= topbar_fit["scLeft"] + 2, f"Study badge overlaps search box: {topbar_fit}"
+            page.screenshot(path=str(BASE / "preview_reader.png"))
             page.wait_for_timeout(300)
             assert page.locator("#refreshAppBtn").is_visible()
             page.locator("#refreshAppBtn").click()

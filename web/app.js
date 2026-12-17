@@ -446,6 +446,7 @@ function renderLibrarySidebar() {
   for (const [tag, cnt] of tagCounts.entries()) {
     const chip = document.createElement("button");
     chip.className = `topic-chip tag-btn ${state.activeFilter === "tag:" + tag ? "active" : ""}`;
+    chip.dir = "auto";
     chip.textContent = `#${tag} (${cnt})`;
     chip.onclick = () => {
       state.activeFilter = state.activeFilter === "tag:" + tag ? "all" : "tag:" + tag;
@@ -469,7 +470,7 @@ function renderBooksGrid() {
     card.className = `book-card ${b.id === state.selectedBookId ? "selected" : ""}`;
     card.dataset.bookId = b.id;
     const initials = (b.title || "BK").slice(0, 2).toUpperCase();
-    const tagsHtml = (b.tags || []).slice(0, 3).map((t) => `<span class="topic-chip skip">#${escHtml(t)}</span>`).join("");
+    const tagsHtml = (b.tags || []).slice(0, 2).map((t) => `<span class="topic-chip skip minimal-tag" dir="auto">#${escHtml(t)}</span>`).join("");
     card.innerHTML = `
       <div class="book-card-top">
         <div class="book-spine" style="background:${escHtml(b.cover_color || "#2563eb")}">${escHtml(initials)}</div>
@@ -647,7 +648,7 @@ function showLibraryView() {
   if (els.studyTimeBadge) els.studyTimeBadge.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.6.0";
+  els.brandSub.textContent = "Zotero + AI Library · v1.7.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
