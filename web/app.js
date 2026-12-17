@@ -718,7 +718,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.11.2";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -2937,7 +2937,20 @@ const liveState = {
   userBubbleEl: null,
   pendingExplainCtx: null,
   pendingImageCtx: null,
+  resumptionHandle: "",
+  manualStop: false,
+  reconnectCount: 0,
+  reconnectTimer: null,
+  pendingContinuation: false,
+  interruptedPartialAi: "",
 };
+
+function _cleanSpokenTranscript(str) {
+  return String(str || "")
+    .replace(/\\_/g, "")
+    .replace(/\*\*/g, "")
+    .replace(/[ \t]{2,}/g, " ");
+}
 
 function _bytesToBase64(uint8) {
   let bin = "";
@@ -3310,7 +3323,16 @@ async function _startMicCapture() {
   }
 }
 
-function stopLiveVoiceSession(statusMsg = "مکالمه پایان یافت") {
+function stopLiveVoiceSession(statusMsg = "مکالمه پایان یافت", opts = {}) {
+  const preservePartial = Boolean(opts?.preservePartial);
+  if (opts?.manual) {
+    liveState.manualStop = true;
+    liveState.reconnectCount = 0;
+    if (liveState.reconnectTimer) {
+      clearTimeout(liveState.reconnectTimer);
+      liveState.reconnectTimer = null;
+    }
+  }
   liveState.connected = false;
   liveState.setupDone = false;
   liveState.muted = false;
@@ -3341,8 +3363,10 @@ function stopLiveVoiceSession(statusMsg = "مکالمه پایان یافت") {
     } catch (_) {}
     liveState.ws = null;
   }
-  liveState.userTurnBuf = "";
-  liveState.aiTurnBuf = "";
+  if (!preservePartial) {
+    liveState.userTurnBuf = "";
+    liveState.aiTurnBuf = "";
+  }
   liveState.interimEl = null;
   liveState.userBubbleEl = null;
   liveState.aiBubbleEl = null;
@@ -3404,10 +3428,19 @@ function _getLiveTranscriptHistory(limit = 16) {
   return items.slice(-limit);
 }
 
-async function startLiveVoiceSession() {
-  if (liveState.connected) {
-    stopLiveVoiceSession("مکالمه پایان یافت");
+async function startLiveVoiceSession(opts = {}) {
+  const isAuto = Boolean(opts?.isAutoReconnect);
+  if (!isAuto && liveState.connected) {
+    stopLiveVoiceSession("مکالمه پایان یافت", { manual: true });
     return;
+  }
+  liveState.manualStop = false;
+  if (!isAuto) {
+    liveState.reconnectCount = 0;
+    if (liveState.reconnectTimer) {
+      clearTimeout(liveState.reconnectTimer);
+      liveState.reconnectTimer = null;
+    }
   }
   const ctx = _getLiveBookContext();
   const transcriptHistory = _getLiveTranscriptHistory(16);
@@ -3417,7 +3450,7 @@ async function startLiveVoiceSession() {
   liveState.pttActive = false;
   liveState.muted = liveState.vadMode === "ptt";
   els.liveMuteBtn.textContent = "🎤 میکروفن باز";
-  _updateLiveUiState("در حال دریافت توکن امن و دسترسی میکروفن...", "");
+  _updateLiveUiState(isAuto ? "در حال اتصال مجدد خودکار..." : "در حال دریافت توکن امن و دسترسی میکروفن...", "");
 
   try {
     const tokRes = await fetch("/api/live-token", {
@@ -3463,7 +3496,7 @@ async function startLiveVoiceSession() {
           inputAudioTranscription: {},
           outputAudioTranscription: {},
           contextWindowCompression: { slidingWindow: {} },
-          sessionResumption: {},
+          sessionResumption: liveState.resumptionHandle ? { handle: liveState.resumptionHandle } : {},
         },
       };
       ws.send(JSON.stringify(setupMsg));
@@ -3476,6 +3509,10 @@ async function startLiveVoiceSession() {
         msg = JSON.parse(raw);
       } catch (_) {
         return;
+      }
+
+      if (msg.sessionResumptionUpdate?.resumable && msg.sessionResumptionUpdate?.newHandle) {
+        liveState.resumptionHandle = msg.sessionResumptionUpdate.newHandle;
       }
 
       if (msg.setupComplete) {
@@ -3498,6 +3535,32 @@ async function startLiveVoiceSession() {
           liveState.pendingExplainCtx = null;
           _sendExplainExcerptTurn(ex);
         }
+        if (liveState.pendingContinuation) {
+          const partAi = liveState.interruptedPartialAi || "";
+          liveState.pendingContinuation = false;
+          liveState.interruptedPartialAi = "";
+          if (liveState.ws && liveState.ws.readyState === WebSocket.OPEN) {
+            liveState.ws.send(JSON.stringify({
+              clientContent: {
+                turns: [{
+                  role: "user",
+                  parts: [{
+                    text: partAi
+                      ? `اتصال وسط جملهٔ قبلی‌ات قطع شد. ادامهٔ دقیق پاسخ را از همین‌جا کامل و روان بگو (بدون تکرار از اول): «...${partAi.slice(-140)}»`
+                      : "اتصال موقتاً قطع شد و دوباره برقرار شده؛ لطفاً پاسخ پرسش قبلی را کامل کن.",
+                  }],
+                }],
+                turnComplete: true,
+              },
+            }));
+          }
+        }
+        // Reset retry counter only if connection stays healthy for 6s
+        setTimeout(() => {
+          if (liveState.ws === ws && liveState.connected && liveState.setupDone) {
+            liveState.reconnectCount = 0;
+          }
+        }, 6000);
         return;
       }
 
@@ -3506,7 +3569,12 @@ async function startLiveVoiceSession() {
       }
 
       if (msg.goAway) {
-        _appendLiveItem("tool", "⏳ زمان این نشست رو به پایان است — در صورت نیاز دوباره متصل شوید.");
+        _appendLiveItem("tool", "🔄 زمان نشست به پایان نزدیک شد — در حال تمدید خودکار اتصال...");
+        if (!liveState.manualStop) {
+          stopLiveVoiceSession("در حال تمدید اتصال...", { preservePartial: false });
+          liveState.reconnectTimer = setTimeout(() => startLiveVoiceSession({ isAutoReconnect: true }), 400);
+          return;
+        }
       }
 
       const sc = msg.serverContent;
@@ -3556,7 +3624,7 @@ async function startLiveVoiceSession() {
       }
 
       if (sc.outputTranscription?.text) {
-        liveState.aiTurnBuf += sc.outputTranscription.text;
+        liveState.aiTurnBuf = _cleanSpokenTranscript(liveState.aiTurnBuf + sc.outputTranscription.text);
         if (!liveState.aiBubbleEl) {
           liveState.aiBubbleEl = _appendLiveItem("model", liveState.aiTurnBuf);
         } else {
@@ -3566,8 +3634,9 @@ async function startLiveVoiceSession() {
       }
 
       if (sc.turnComplete) {
+        liveState.reconnectCount = 0;
         const qLog = liveState.userTurnBuf.trim();
-        const aLog = liveState.aiTurnBuf.trim();
+        const aLog = _cleanSpokenTranscript(liveState.aiTurnBuf).trim();
         if (qLog && aLog) {
           const logCtx = _getLiveBookContext();
           fetch("/api/live-log", {
@@ -3600,6 +3669,34 @@ async function startLiveVoiceSession() {
     ws.onclose = (ev) => {
       const reason = ev.reason ? ` (${ev.code}: ${ev.reason})` : ` (${ev.code})`;
       if (liveState.ws === ws && liveState.connected) {
+        const wasPartialAi = liveState.aiTurnBuf.trim();
+        const wasPartialUser = liveState.userTurnBuf.trim();
+        const transientCodes = new Set([1001, 1006, 1008, 1011, 1012, 1013]);
+        if (!liveState.manualStop && ev.code !== 1000 && transientCodes.has(ev.code) && liveState.reconnectCount < 3) {
+          liveState.reconnectCount += 1;
+          if (wasPartialAi) {
+            liveState.pendingContinuation = true;
+            liveState.interruptedPartialAi = wasPartialAi;
+          } else if (wasPartialUser) {
+            liveState.pendingContinuation = true;
+            liveState.interruptedPartialAi = "";
+          }
+          // If Gemini 4 Live drops repeatedly with 1011, fail over automatically to Gemini 3.8 Live
+          if (ev.code === 1011 && liveState.reconnectCount >= 2 && liveState.model === "gemini-4-live" && els.liveModelSelect) {
+            const has38 = Array.from(els.liveModelSelect.options).some((o) => o.value === "gemini-3.8-live");
+            if (has38) {
+              els.liveModelSelect.value = "gemini-3.8-live";
+              liveState.resumptionHandle = "";
+            }
+          }
+          const delayMs = 800 * liveState.reconnectCount;
+          _appendLiveItem("tool", `🔄 اختلال موقت (${ev.code}) — در حال اتصال مجدد خودکار (${liveState.reconnectCount}/3) با مدل ${els.liveModelSelect?.value || liveState.model}...`);
+          stopLiveVoiceSession(`اتصال موقتاً قطع شد (${ev.code}) — اتصال مجدد...`);
+          liveState.reconnectTimer = setTimeout(() => {
+            if (!liveState.manualStop) startLiveVoiceSession({ isAutoReconnect: true });
+          }, delayMs);
+          return;
+        }
         stopLiveVoiceSession(`اتصال بسته شد${reason}`);
       }
     };
@@ -3671,22 +3768,23 @@ function bindLiveVoiceEvents() {
   els.closeLiveVoiceBtn.onclick = () => {
     els.liveVoiceModal.classList.add("hidden");
   };
-  els.liveConnectBtn.onclick = startLiveVoiceSession;
+  els.liveConnectBtn.onclick = () => startLiveVoiceSession({ isAutoReconnect: false });
 
-  const reconnectOnSwitch = async (label) => {
+  const reconnectOnSwitch = async (label, resetHandle = true) => {
     if (!liveState.connected) return;
+    if (resetHandle) liveState.resumptionHandle = "";
     _appendLiveItem("tool", `🔄 ${label} با حفظ تاریخچهٔ گفتگوها...`);
-    stopLiveVoiceSession("در حال تغییر صدا / مدل...");
-    await startLiveVoiceSession();
+    stopLiveVoiceSession("در حال تغییر صدا / مدل...", { manual: true });
+    await startLiveVoiceSession({ isAutoReconnect: true });
   };
   if (els.liveVoiceSelect) {
-    els.liveVoiceSelect.onchange = () => reconnectOnSwitch(`تغییر لحن دستیار به ${els.liveVoiceSelect.selectedOptions?.[0]?.textContent || els.liveVoiceSelect.value}`);
+    els.liveVoiceSelect.onchange = () => reconnectOnSwitch(`تغییر لحن دستیار به ${els.liveVoiceSelect.selectedOptions?.[0]?.textContent || els.liveVoiceSelect.value}`, true);
   }
   if (els.liveModelSelect) {
-    els.liveModelSelect.onchange = () => reconnectOnSwitch(`تغییر مدل زنده به ${els.liveModelSelect.value}`);
+    els.liveModelSelect.onchange = () => reconnectOnSwitch(`تغییر مدل زنده به ${els.liveModelSelect.value}`, true);
   }
   if (els.liveVadSelect) {
-    els.liveVadSelect.onchange = () => reconnectOnSwitch("به‌روزرسانی تنظیم مکث صحبت");
+    els.liveVadSelect.onchange = () => reconnectOnSwitch("به‌روزرسانی تنظیم مکث صحبت", true);
   }
 
   if (els.livePttBtn) {

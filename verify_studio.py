@@ -455,6 +455,7 @@ def run_all() -> None:
             assert page.locator("#liveVoiceSelect").is_visible()
             assert page.locator("#liveVadSelect").is_visible()
             assert page.locator("#liveVadSelect").input_value() == "long"
+            assert page.evaluate(r"() => _cleanSpokenTranscript('پروتون\\_ با دو\\_ هسته') === 'پروتون با دو هسته'")
             ws_probe = page.evaluate("""async () => {
                 const tokRes = await fetch('/api/live-token', {
                     method: 'POST',
