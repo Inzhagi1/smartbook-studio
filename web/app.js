@@ -927,7 +927,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.9";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.10";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -1100,6 +1100,7 @@ function renderActiveChapter() {
   const frag = document.createDocumentFragment();
   const tocFrag = document.createDocumentFragment();
   const consumedCaptions = new Set();
+  let chapterGraphicSeq = 0;
 
   for (let i = 0; i < state.blocks.length; i++) {
     const b = state.blocks[i];
@@ -1118,6 +1119,8 @@ function renderActiveChapter() {
       el.className = "blk-page-sep";
       el.textContent = b.html;
     } else if (b.kind === "graphic" || b.kind === "table") {
+      chapterGraphicSeq += 1;
+      const figSeq = chapterGraphicSeq;
       el.className = "blk-graphic";
       const imgSrc = _bookAssetUrl(state.activeBook.id, b.img);
       const img = document.createElement("img");
@@ -1142,7 +1145,7 @@ function renderActiveChapter() {
       img.alt = `${b.kind === "table" ? "Table" : "Graphic"} on page ${b.book_page}`;
       img.title = "برای بزرگنمایی یا ارسال به ندای کتاب کلیک کنید";
 
-      const lbTitle = `${b.kind === "table" ? "جدول" : "شکل / فرمول"} · صفحه ${b.book_page}`;
+      const lbTitle = `${b.kind === "table" ? "جدول" : "شکل"} #${figSeq} · صفحه ${b.book_page}`;
       const figureCtxText = getSurroundingContext(b.id);
 
       const triggerAskFigure = () => {
@@ -1275,10 +1278,10 @@ function renderActiveChapter() {
         if (prevCap) {
           const m = (prevCap.text || "").match(/^(?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+(?:\.\d+)?[a-z]?/i);
           badge.className = "blk-fig-num";
-          badge.textContent = m ? m[0] : (b.kind === "table" ? `جدول · صفحه ${b.book_page}` : `شکل · صفحه ${b.book_page}`);
+          badge.textContent = m ? m[0] : (b.kind === "table" ? `جدول #${figSeq} · صفحه ${b.book_page}` : `شکل #${figSeq} · صفحه ${b.book_page}`);
         } else {
           badge.className = "blk-fig-num blk-fig-subtle";
-          badge.textContent = b.kind === "table" ? `جدول · صفحه ${b.book_page}` : `طرحواره / شکل · صفحه ${b.book_page}`;
+          badge.textContent = b.kind === "table" ? `جدول #${figSeq} · صفحه ${b.book_page}` : `شکل #${figSeq} · صفحه ${b.book_page}`;
         }
         el.appendChild(badge);
       }

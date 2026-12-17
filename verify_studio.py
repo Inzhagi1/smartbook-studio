@@ -574,6 +574,8 @@ def run_all() -> None:
                 return { inside: fig.contains(cap), idxCap: kids.indexOf(cap), idxActs: kids.indexOf(acts), badge: cap.querySelector('.fig-num-badge')?.textContent || '' };
             }""")
             assert cap_pos and cap_pos["inside"] and 0 < cap_pos["idxCap"] < cap_pos["idxActs"] and "Figure 61" in cap_pos["badge"], f"Figure caption not docked directly under image: {cap_pos}"
+            unnum_badge = page.locator("#ch06_b_0237 .blk-fig-num").inner_text()
+            assert "شکل #" in unnum_badge and "صفحه 115" in unnum_badge, f"Missing figure sequence badge: {unnum_badge}"
             page.evaluate("() => window.applyReaderZoom(1.2)")
             page.locator("#pageJumpInput").fill("114")
             page.locator("#pageJumpInput").press("Enter")
