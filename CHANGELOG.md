@@ -9,6 +9,15 @@
 
 ---
 
+## &rlm;[1.9.1] — 2026-12-17
+
+### 🐛 رفع اشکالات
+- **اصلاح خطای OCR تبدیل `li` به `h`/`H` و نماد زاویه `φ` در کتاب NMR و استخراجگر PDF:**
+  - اصلاح واژه‌هایی مانند <code dir="ltr">cychc → cyclic</code>، <code dir="ltr">tricycHc → tricyclic</code>، <code dir="ltr">visuaHzed → visualized</code>، <code dir="ltr">coupHng → coupling</code>، <code dir="ltr">simpHfying → simplifying</code>، <code dir="ltr">spHtting → splitting</code>، <code dir="ltr">appHcation → application</code>، <code dir="ltr">KiHc / UnpubHshed</code> و نمادهای <code dir="ltr">(f) / &lt;j&gt; → φ</code> و <code dir="ltr">Δδ</code> در کتاب <code dir="ltr">Basic 1H- and 13C-NMR Spectroscopy</code> همراه با بازسازی ایندکس FTS5 (`2641` ردیف).
+  - افزودن پاک‌سازی مشترک و پیشگیرانهٔ <code dir="ltr">_clean_shared_ocr</code> در <code dir="ltr">pdf_ingestor.py</code> برای کتاب‌های آینده.
+
+---
+
 ## &rlm;[1.9.0] — 2026-12-17
 
 ### ✨ قابلیت‌های جدید و بهبود چیدمان نوار بالا

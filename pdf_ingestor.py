@@ -38,24 +38,41 @@ def _make_bibtex(book_id: str, title: str, authors: str, year: str, publisher: s
     )
 
 
-def _clean_text(s: str) -> str:
-    """Normalize PDF extraction ligatures, chemical hyphens, accents, and punctuation spacing."""
-    if not s:
-        return ""
+_COMMON_OCR_TYPOS = (
+    (re.compile(r"\b((?:a|bi|tri|poly|hetero|macro|mono|di)?)cychc\b", re.I), r"\1cyclic"),
+    (re.compile(r"\b((?:a|bi|tri|poly|hetero|macro|mono|di)?cyc)Hc\b"), r"\1lic"),
+    (re.compile(r"\bvisuaHzed\b"), "visualized"),
+    (re.compile(r"\bcoupHng\b"), "coupling"),
+    (re.compile(r"\bsimpHfying\b"), "simplifying"),
+    (re.compile(r"\bspHtting\b"), "splitting"),
+    (re.compile(r"\bappHcation\b"), "application"),
+    (re.compile(r"\bUnpubHshed\b"), "Unpublished"),
+)
+
+
+def _clean_shared_ocr(s: str) -> str:
+    """Apply common ligature, hyphen, OCR typo, and punctuation fixes."""
     for lig, rep in (("\ufb00", "ff"), ("\ufb01", "fi"), ("\ufb02", "fl"), ("\ufb03", "ffi"), ("\ufb04", "ffl")):
         s = re.sub(rf"{lig}\s*", rep, s)
-    # Rejoin isolated accented vowels separated by PDF font kerning (e.g. 'M ü ller' -> 'Müller')
+    for pat, rep in _COMMON_OCR_TYPOS:
+        s = pat.sub(rep, s)
     s = re.sub(r"\b([A-Za-z]{1,5})\s+([äöüéèêàáíìîóòôúùûçñ])\s+([a-z]{2,})", r"\1\2\3", s)
-    # Join compound hyphens broken by extra PDF spacing ('six - membered' -> 'six-membered', keeping 'six - and' -> 'six- and')
     s = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=(?:and|or)\b)", "- ", s)
     s = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=[A-Za-z0-9])", "-", s)
-    # Tidy spacing inside brackets, quotes, and before punctuation
     s = re.sub(r"\s+([,.;:!?])", r"\1", s)
     s = re.sub(r"([(\[‘“])\s+", r"\1", s)
     s = re.sub(r"\s+([)\]’”])", r"\1", s)
     s = re.sub(r"\s*°\s*C\b", " °C", s)
-    s = re.sub(r"(\d)\s+°\b", r"\1°", s)
     s = re.sub(r"\u2212\s+(\d)", "\u2212\\1", s)
+    return s
+
+
+def _clean_text(s: str) -> str:
+    """Normalize PDF extraction ligatures, chemical hyphens, accents, and punctuation spacing."""
+    if not s:
+        return ""
+    s = _clean_shared_ocr(s)
+    s = re.sub(r"(\d)\s+°\b", r"\1°", s)
     s = re.sub(r"\bp\s+K\s*a(H?)\b", r"pKa\1", s)
     s = re.sub(r"\b(1|2|13|15|19|31)\s+(H|C|N|F|P)\s+(NMR|spectrum|shifts?|signals?)\b", r"\1\2 \3", s)
     s = re.sub(r" {2,}", " ", s)
@@ -66,20 +83,11 @@ def _clean_html_fragments(html_str: str) -> str:
     """Clean extracted inline HTML without altering tags."""
     if not html_str:
         return ""
-    for lig, rep in (("\ufb00", "ff"), ("\ufb01", "fi"), ("\ufb02", "fl"), ("\ufb03", "ffi"), ("\ufb04", "ffl")):
-        html_str = re.sub(rf"{lig}\s*", rep, html_str)
-    html_str = re.sub(r"\b([A-Za-z]{1,5})\s+([äöüéèêàáíìîóòôúùûçñ])\s+([a-z]{2,})", r"\1\2\3", html_str)
-    html_str = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=(?:and|or)\b)", "- ", html_str)
-    html_str = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=[A-Za-z0-9])", "-", html_str)
-    html_str = re.sub(r"\s+([,.;:!?])", r"\1", html_str)
+    html_str = _clean_shared_ocr(html_str)
     html_str = re.sub(r"(</(?:sup|sub|strong|em)>)\s+([,.;:!?)’”])", r"\1\2", html_str)
-    html_str = re.sub(r"([(\[‘“])\s+", r"\1", html_str)
-    html_str = re.sub(r"\s+([)\]’”])", r"\1", html_str)
     html_str = re.sub(r"([A-Za-z0-9)\]])\s+(<sub>[^<]+</sub>)", r"\1\2", html_str)
     html_str = re.sub(r"(sp)\s+(<sup>[123]</sup>)", r"\1\2", html_str)
     html_str = re.sub(r"(<sup>(?:1|2|13|15|19|31)</sup>)\s+([HCNFP]\b)", r"\1\2", html_str)
-    html_str = re.sub(r"\s*°\s*C\b", " °C", html_str)
-    html_str = re.sub(r"\u2212\s+(\d)", "\u2212\\1", html_str)
     html_str = re.sub(r" {2,}", " ", html_str)
     return html_str.strip()
 
