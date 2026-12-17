@@ -9,6 +9,14 @@
 
 ---
 
+## &rlm;[1.12.5] — 2026-12-17
+
+### 🐛 رفع اشکالات
+- **تفکیک شکل‌های <code dir="ltr">cis</code> / <code dir="ltr">trans</code> و متنِ قابل‌انتخاب در صفحهٔ ۱۱۵ کتاب NMR:**
+  - جداسازی تصویر ادغام‌شدهٔ <code dir="ltr">p0115_2.png</code> به دو برش دقیقِ جداگانه (<code dir="ltr">p0115_2.png</code> برای <code dir="ltr">cis</code> و <code dir="ltr">p0115_2b.png</code> برای <code dir="ltr">trans</code>) و بازگرداندن تیتر میانی <code dir="ltr">(b) 3Jtrans vicinal coupling constant</code> به‌صورت متن زنده و قابل‌سلکت.
+
+---
+
 ## &rlm;[1.12.4] — 2026-12-17
 
 ### 🐛 رفع اشکالات

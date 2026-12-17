@@ -3,7 +3,7 @@
 # &rlm;📚 SmartBook Studio — کتابخانه هوشمند علمی و مطالعه با هوش مصنوعی
 
 <p dir="ltr" align="center">
-  <img src="https://img.shields.io/badge/version-v1.12.4-2563eb?style=flat-square" alt="Version v1.12.4" />
+  <img src="https://img.shields.io/badge/version-v1.12.5-2563eb?style=flat-square" alt="Version v1.12.5" />
   <img src="https://img.shields.io/badge/platform-Windows%20Desktop%20(WebView2)-0d9488?style=flat-square" alt="Windows Desktop" />
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/AI-Gemini%20Live%20%2B%20Router-4f46e5?style=flat-square" alt="Gemini Live + Router" />
@@ -138,7 +138,7 @@ py -3 verify_studio.py
 | &rlm;<code dir="ltr">web/</code> | رابط کاربری (`index.html`, `styles.css`, `app.js`, `pcm-processor.js`) |
 | &rlm;<code dir="ltr">requirements.txt</code> | فهرست بسته‌های مورد نیاز پایتون |
 | &rlm;<code dir="ltr">.env.example</code> | الگوی تنظیم کلید API (بدون کلید واقعی) |
-| &rlm;<code dir="ltr">VERSION</code> · <code dir="ltr">CHANGELOG.md</code> | شماره نسخهٔ فعلی (`1.12.4`) و تاریخچه تغییرات نسخه‌ها |
+| &rlm;<code dir="ltr">VERSION</code> · <code dir="ltr">CHANGELOG.md</code> | شماره نسخهٔ فعلی (`1.12.5`) و تاریخچه تغییرات نسخه‌ها |
 | &rlm;<code dir="ltr">LICENSE</code> | مجوز متن‌باز MIT |
 
 </div>
