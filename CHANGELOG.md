@@ -9,6 +9,15 @@
 
 ---
 
+## &rlm;[1.12.11] — 2026-12-17
+
+### 🐛 رفع اشکالات
+- **بهبود تصحیح خطاهای OCR و حفظ شکست خط فهرست‌های موردی (<code dir="ltr">pdf_ingestor.py</code>):**
+  - افزودن قواعد جدید پاک‌سازی OCR در <code dir="ltr">_COMMON_OCR_TYPOS</code> و <code dir="ltr">_clean_html_fragments</code> برای اصلاح مواردی مانند <code dir="ltr">ally lie → allylic</code>، ترکیب‌های <code dir="ltr">σ and π</code>، نمادهای <code dir="ltr">π-</code> و نام‌های شیمیایی شکسته.
+  - حفظ شکست خط (<code dir="ltr">&lt;br&gt;</code> / <code dir="ltr">\n</code>) در تابع <code dir="ltr">_join_lines</code> برای فهرست‌های موردیِ چندخطی مانند <code dir="ltr">(a) ... (b) ...</code> به‌جای ادغام در یک خط افقی، بازگرداندن زیرعنوان‌های جامانده و زیرنویس اندیس‌های شیمیایی، و بازسازی ایندکس <code dir="ltr">FTS5</code>.
+
+---
+
 ## &rlm;[1.12.10] — 2026-12-17
 
 ### ✨ افزودن شماره ردیف به تمام شکل‌ها و طرحواره‌های بدون کپشن

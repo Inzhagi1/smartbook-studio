@@ -54,6 +54,14 @@ _COMMON_OCR_TYPOS = (
     (re.compile(r"\bcoupUng(s?)\b"), r"coupling\1"),
     (re.compile(r"\bcycUc\b"), "cyclic"),
     (re.compile(r"\ballyUc\b"), "allylic"),
+    (re.compile(r"\bally\s+lie\b"), "allylic"),
+    (re.compile(r"\bAlly\s+lie\b"), "Allylic"),
+    (re.compile(r"\b((?:a|bi|tri|poly|hetero|macro|mono|di)?cyc)\s+lie\b"), r"\1lic"),
+    (re.compile(r"\b((?:homo|benzo)*norbo)m([a-z]*)\b", re.I), r"\1rn\2"),
+    (re.compile(r"\b(?:a|o)\s+and\s+TT\b"), "σ and π"),
+    (re.compile(r"\bTT-\s*(electron|bond|orbital|system|contribution|cloud|overlap|density|interaction|delocal)"), r"π-\1"),
+    (re.compile(r"\bTT\s+(contribution|electron|electrons|bond|bonds|orbital|orbitals|system|systems|cloud|overlap|density|interaction)"), r"π \1"),
+    (re.compile(r"\b7r-(bond|electron|orbital|system|substituent|delocal|cloud|ring)"), r"π-\1"),
     (re.compile(r"\bintelUgence\b"), "intelligence"),
     (re.compile(r"\bprobabiUty\b"), "probability"),
     (re.compile(r"\bappUed\b"), "applied"),
@@ -115,6 +123,7 @@ def _clean_html_fragments(html_str: str) -> str:
     if not html_str:
         return ""
     html_str = _clean_shared_ocr(html_str)
+    html_str = re.sub(r"\b(?:a|o)\s+and(\s*(?:<em>\s*)?)TT(\s*(?:</em>)?)", r"σ and\1π\2", html_str)
     html_str = re.sub(r"(</(?:sup|sub|strong|em)>)\s+([,.;:!?)’”])", r"\1\2", html_str)
     html_str = re.sub(r"([A-Za-z0-9)\]])\s+(<sub>[^<]+</sub>)", r"\1\2", html_str)
     html_str = re.sub(r"(sp)\s+(<sup>[123]</sup>)", r"\1\2", html_str)
@@ -553,10 +562,20 @@ def ingest_pdf(
                             l_pls.append(pl.strip())
                             l_hts.append(ht.strip())
                     jp, jh = "", ""
-                    for lp, lh in zip(l_pls, l_hts):
+                    is_caption_start = False
+                    for idx_l, (lp, lh) in enumerate(zip(l_pls, l_hts)):
+                        if idx_l == 0:
+                            is_caption_start = bool(re.match(r"^(?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+", lp, re.I))
                         if jp.endswith("-") and not jp.endswith(" -") and lp and lp[0].islower():
                             jp = jp[:-1] + lp
                             jh = jh[:-1] + lh
+                        elif (
+                            jp
+                            and not is_caption_start
+                            and re.match(r"^\((?:[a-h]|[1-9]\d?|i{1,3}|iv|vi{0,3})\)\s+\S", lp)
+                        ):
+                            jp = f"{jp}\n{lp}".strip()
+                            jh = f"{jh}<br>{lh}".strip()
                         else:
                             jp = (jp + " " + lp).strip()
                             jh = (jh + " " + lh).strip()
