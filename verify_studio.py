@@ -565,6 +565,15 @@ def run_all() -> None:
             page.evaluate("() => { window.setAiDrawerOpen(false, true); return openBook('basic_1h_and_13c_nmr_spe_efc1dc', 'ch06'); }")
             page.wait_for_selector("#readerView:not(.hidden)")
             page.wait_for_selector("#ch06_b_0231", timeout=10000)
+            cap_pos = page.evaluate("""() => {
+                const fig = document.getElementById('ch06_b_0258');
+                const cap = document.getElementById('ch06_b_0259');
+                const acts = fig?.querySelector('.blk-graphic-actions');
+                if (!fig || !cap || !acts) return null;
+                const kids = Array.from(fig.children);
+                return { inside: fig.contains(cap), idxCap: kids.indexOf(cap), idxActs: kids.indexOf(acts), badge: cap.querySelector('.fig-num-badge')?.textContent || '' };
+            }""")
+            assert cap_pos and cap_pos["inside"] and 0 < cap_pos["idxCap"] < cap_pos["idxActs"] and "Figure 61" in cap_pos["badge"], f"Figure caption not docked directly under image: {cap_pos}"
             page.evaluate("() => window.applyReaderZoom(1.2)")
             page.locator("#pageJumpInput").fill("114")
             page.locator("#pageJumpInput").press("Enter")

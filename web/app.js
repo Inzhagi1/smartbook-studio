@@ -927,7 +927,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.8";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.9";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -1089,12 +1089,22 @@ function applyHighlightsToHtml(htmlStr, blockId) {
   return out;
 }
 
+function _formatFigureCaptionHtml(rawHtml) {
+  return String(rawHtml || "").replace(
+    /^\s*(?:<strong>)?((?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+(?:\.\d+)?[a-z]?\.?)(?:<\/strong>)?(?=\s|$)/i,
+    '<span class="fig-num-badge">$1</span>',
+  );
+}
+
 function renderActiveChapter() {
   const frag = document.createDocumentFragment();
   const tocFrag = document.createDocumentFragment();
+  const consumedCaptions = new Set();
 
-  for (const b of state.blocks) {
-    const el = document.createElement("div");
+  for (let i = 0; i < state.blocks.length; i++) {
+    const b = state.blocks[i];
+    if (consumedCaptions.has(b.id)) continue;
+    const el = document.createElement(b.kind === "graphic" || b.kind === "table" ? "figure" : "div");
     el.id = b.id;
     el.dataset.blockId = b.id;
     if (b.book_page !== undefined && b.book_page !== null && b.book_page !== "") {
@@ -1232,6 +1242,47 @@ function renderActiveChapter() {
       actRow.appendChild(btn);
       actRow.appendChild(voiceBtn);
       el.appendChild(img);
+
+      // Pair following caption (even across a page separator) directly beneath the figure image
+      let nextCap = null;
+      if (state.blocks[i + 1]?.kind === "caption" && !consumedCaptions.has(state.blocks[i + 1].id)) {
+        nextCap = state.blocks[i + 1];
+      } else if (
+        state.blocks[i + 1]?.kind === "page_sep"
+        && state.blocks[i + 2]?.kind === "caption"
+        && !consumedCaptions.has(state.blocks[i + 2].id)
+      ) {
+        nextCap = state.blocks[i + 2];
+      }
+
+      if (nextCap) {
+        consumedCaptions.add(nextCap.id);
+        const capEl = document.createElement("figcaption");
+        capEl.id = nextCap.id;
+        capEl.dataset.blockId = nextCap.id;
+        if (nextCap.book_page !== undefined && nextCap.book_page !== null && nextCap.book_page !== "") {
+          capEl.dataset.bookPage = String(nextCap.book_page);
+        }
+        capEl.className = "blk-fig-caption";
+        capEl.innerHTML = _formatFigureCaptionHtml(applyHighlightsToHtml(nextCap.html || escHtml(nextCap.text || ""), nextCap.id));
+        el.appendChild(capEl);
+      } else {
+        let prevCap = null;
+        if (state.blocks[i - 1]?.kind === "caption") prevCap = state.blocks[i - 1];
+        else if (state.blocks[i - 1]?.kind === "page_sep" && state.blocks[i - 2]?.kind === "caption") prevCap = state.blocks[i - 2];
+
+        const badge = document.createElement("div");
+        if (prevCap) {
+          const m = (prevCap.text || "").match(/^(?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+(?:\.\d+)?[a-z]?/i);
+          badge.className = "blk-fig-num";
+          badge.textContent = m ? m[0] : (b.kind === "table" ? `جدول · صفحه ${b.book_page}` : `شکل · صفحه ${b.book_page}`);
+        } else {
+          badge.className = "blk-fig-num blk-fig-subtle";
+          badge.textContent = b.kind === "table" ? `جدول · صفحه ${b.book_page}` : `طرحواره / شکل · صفحه ${b.book_page}`;
+        }
+        el.appendChild(badge);
+      }
+
       el.appendChild(actRow);
     } else {
       const clsMap = {
