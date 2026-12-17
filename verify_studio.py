@@ -79,6 +79,13 @@ def run_all() -> None:
         str(carey_before.get("progress_chapter_id") or "ch04"),
         str(carey_before.get("progress_block_id") or ""),
     )
+    balci_before = db.get_book("basic_1h_and_13c_nmr_spe_efc1dc") or {}
+    balci_snap = (
+        int(balci_before.get("study_seconds") or 0),
+        int(balci_before.get("last_studied_at") or 0),
+        str(balci_before.get("progress_chapter_id") or "ch06"),
+        str(balci_before.get("progress_block_id") or ""),
+    )
 
     try:
         for _ in range(30):
@@ -543,6 +550,34 @@ def run_all() -> None:
                 assert up_res["ok"] and Path(up_res["pdf_path"]).exists()
                 Path(up_res["pdf_path"]).unlink(missing_ok=True)
             page.locator("#closeImportModalBtn").click()
+
+            # Verify Refresh (#refreshAppBtn) preserves exact reading page/block even at 120% zoom + async images
+            page.evaluate("() => openBook('basic_1h_and_13c_nmr_spe_efc1dc', 'ch06')")
+            page.wait_for_selector("#readerView:not(.hidden)")
+            page.wait_for_selector("#ch06_b_0231", timeout=10000)
+            page.evaluate("() => window.applyReaderZoom(1.2)")
+            page.locator("#pageJumpInput").fill("114")
+            page.locator("#pageJumpInput").press("Enter")
+            page.wait_for_timeout(700)
+            before_ref = page.evaluate("""() => {
+                const ph = document.getElementById('pageJumpInput')?.placeholder || '';
+                const a = _getReaderScrollAnchor();
+                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '' };
+            }""")
+            assert before_ref["ph"] == "114" or before_ref["page"] == "114", f"Failed jump to p114: {before_ref}"
+            page.locator("#moreMenuBtn").click()
+            page.locator("#refreshAppBtn").click()
+            page.wait_for_selector("#readerView:not(.hidden)", timeout=15000)
+            page.wait_for_selector("#ch06_b_0231", timeout=15000)
+            page.wait_for_timeout(1200)
+            after_ref = page.evaluate("""() => {
+                const ph = document.getElementById('pageJumpInput')?.placeholder || '';
+                const a = _getReaderScrollAnchor();
+                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '', zoom: state.readerZoom };
+            }""")
+            assert after_ref["page"] == "114" and after_ref["ph"] == "114", f"Refresh drifted off p114! before={before_ref} after={after_ref}"
+            assert after_ref["zoom"] == 1.2, f"Zoom lost on refresh: {after_ref}"
+            page.evaluate("() => { window.applyReaderZoom(1); localStorage.removeItem('smartbook_resume_state'); }")
             browser.close()
 
         assert not errs, f"Playwright browser errors: {errs}"
@@ -558,6 +593,10 @@ def run_all() -> None:
                 conn.execute(
                     "UPDATE books SET study_seconds = ?, last_studied_at = ?, progress_chapter_id = ?, progress_block_id = ? WHERE id = 'carey_sundberg_part_a'",
                     carey_study_snap,
+                )
+                conn.execute(
+                    "UPDATE books SET study_seconds = ?, last_studied_at = ?, progress_chapter_id = ?, progress_block_id = ? WHERE id = 'basic_1h_and_13c_nmr_spe_efc1dc'",
+                    balci_snap,
                 )
                 conn.commit()
             finally:

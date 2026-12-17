@@ -561,17 +561,136 @@ function renderInspector() {
   }
 }
 
-function _saveResumeState() {
+let _isRestoringPosition = false;
+let _restoreCancelFn = null;
+
+function _getReaderScrollAnchor() {
+  const sc = els.readerScroll;
+  if (!sc || state.view !== "reader" || !els.bookContent?.children?.length) return null;
+  if (sc.scrollTop <= 4) {
+    const first = els.bookContent.firstElementChild;
+    return {
+      anchorEl: first,
+      blockId: first?.dataset?.blockId || first?.id || "",
+      offsetFrac: 0,
+      bookPage: first?.dataset?.bookPage || "",
+    };
+  }
+  const scR = sc.getBoundingClientRect();
+  const refY = scR.top + 60;
+  for (const el of els.bookContent.children) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.bottom >= refY) {
+      return {
+        anchorEl: el,
+        blockId: el.dataset?.blockId || el.id || "",
+        offsetFrac: Math.max(-1.0, Math.min(1.5, (refY - r.top) / r.height)),
+        bookPage: el.dataset?.bookPage || "",
+      };
+    }
+  }
+  return null;
+}
+
+function _pinReaderAnchor(anchorEl, offsetFrac = 0) {
+  const sc = els.readerScroll;
+  if (!sc || !anchorEl || !document.body.contains(anchorEl)) return false;
+  void els.bookContent?.offsetHeight;
+  const scR = sc.getBoundingClientRect();
+  const elR = anchorEl.getBoundingClientRect();
+  const desiredTop = scR.top + 60 - (Number(offsetFrac) || 0) * elR.height;
+  const delta = elR.top - desiredTop;
+  sc.scrollTop = Math.max(0, sc.scrollTop + delta);
+  return true;
+}
+
+function _syncReaderZoomLayout() {
+  const z = state.readerZoom || 1;
+  const sc = els.readerScroll;
+  if (els.bookContent) {
+    els.bookContent.style.zoom = String(z);
+    const avail = Math.max(360, (sc?.clientWidth || 960) - 72);
+    const fitUnzoomed = Math.min(740, Math.floor(avail / z));
+    els.bookContent.style.maxWidth = `${Math.max(320, fitUnzoomed)}px`;
+  }
+  if (els.zoomResetBtn) els.zoomResetBtn.textContent = `${Math.round(z * 100)}%`;
+}
+
+function _saveResumeState(overrideBlockId = "", overrideBookPage = "") {
+  if (_isRestoringPosition) return;
   try {
+    const anchor = _getReaderScrollAnchor();
     localStorage.setItem("smartbook_resume_state", JSON.stringify({
       view: state.view,
       bookId: state.activeBook?.id || "",
       chapterId: state.activeChapterId || "",
+      blockId: overrideBlockId || anchor?.blockId || "",
+      offsetFrac: overrideBlockId ? 0 : (anchor?.offsetFrac ?? 0),
+      bookPage: overrideBookPage || anchor?.bookPage || els.pageJumpInput?.placeholder || "",
       scrollTop: Math.round(els.readerScroll?.scrollTop || 0),
       selectedBookId: state.selectedBookId || "",
       ts: Date.now(),
     }));
   } catch (_) {}
+}
+
+function _restoreReaderPosition(r) {
+  if (!r || !els.readerScroll || !els.bookContent) {
+    _isRestoringPosition = false;
+    return;
+  }
+  if (_restoreCancelFn) { _restoreCancelFn(); _restoreCancelFn = null; }
+
+  const findAnchor = () => {
+    if (r.blockId) {
+      const byId = document.getElementById(r.blockId);
+      if (byId) return { el: byId, frac: Number(r.offsetFrac) || 0 };
+    }
+    if (r.bookPage) {
+      const escP = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(String(r.bookPage)) : String(r.bookPage);
+      const byPage = els.bookContent.querySelector(`[data-book-page="${escP}"]`);
+      if (byPage) return { el: byPage, frac: 0 };
+    }
+    return null;
+  };
+
+  const applyTarget = () => {
+    const match = findAnchor();
+    if (match) {
+      _pinReaderAnchor(match.el, match.frac);
+    } else if (r.scrollTop) {
+      els.readerScroll.scrollTop = Number(r.scrollTop) || 0;
+    }
+    updateCurrentPageIndicator();
+  };
+
+  applyTarget();
+  let stopped = false;
+  const cleanup = () => {
+    if (stopped) return;
+    stopped = true;
+    _isRestoringPosition = false;
+    if (_restoreCancelFn === cleanup) _restoreCancelFn = null;
+    ["wheel", "touchstart", "mousedown", "keydown"].forEach((ev) => {
+      window.removeEventListener(ev, cleanup);
+    });
+    clearTimeout(doneTimer);
+    _saveResumeState();
+  };
+  _restoreCancelFn = cleanup;
+  ["wheel", "touchstart", "mousedown", "keydown"].forEach((ev) => {
+    window.addEventListener(ev, cleanup, { passive: true, once: true });
+  });
+
+  // Re-pin exact block while images above load & resize (up to 2.2s, cancelled immediately on user input)
+  requestAnimationFrame(() => { if (!stopped) applyTarget(); });
+  for (const img of els.bookContent.querySelectorAll("img")) {
+    if (!img.complete) {
+      img.addEventListener("load", () => { if (!stopped) applyTarget(); }, { once: true });
+      img.addEventListener("error", () => { if (!stopped) applyTarget(); }, { once: true });
+    }
+  }
+  const doneTimer = setTimeout(cleanup, 2200);
 }
 
 const studyTimer = {
@@ -718,7 +837,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.1";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.2";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -727,7 +846,8 @@ function showLibraryView() {
 /* =========================================================
    READER VIEW LOGIC (BOOK + HIGHLIGHTS + AI + MEMORY)
    ========================================================= */
-async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
+async function openBook(bookId, preferredChId = "", preferredBlockId = "", opts = {}) {
+  if (_restoreCancelFn && !opts.restoreState) _restoreCancelFn();
   if (state.activeBook?.id && state.activeBook.id !== bookId) {
     await flushStudyTime(state.activeBook.id, true);
   }
@@ -745,6 +865,7 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
 
   els.libraryView.classList.add("hidden");
   els.readerView.classList.remove("hidden");
+  _syncReaderZoomLayout();
   els.backToLibBtn.classList.remove("hidden");
   els.toggleTocBtn.classList.remove("hidden");
   if (els.toggleAiBtn) els.toggleAiBtn.classList.remove("hidden");
@@ -773,8 +894,10 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
       : (state.chaptersMeta[0] ? state.chaptersMeta[0].id : ""));
 
   if (targetCh) {
-    await loadChapter(targetCh, !preferredBlockId);
-    if (preferredBlockId) {
+    await loadChapter(targetCh, !preferredBlockId && !opts.restoreState);
+    if (opts.restoreState) {
+      _restoreReaderPosition(opts.restoreState);
+    } else if (preferredBlockId) {
       await jumpToBlock(book.id, targetCh, preferredBlockId);
     }
   }
@@ -1064,6 +1187,8 @@ async function jumpToBlock(bookId, chapterId, blockId) {
     document.querySelectorAll(".search-active").forEach((x) => x.classList.remove("search-active"));
     target.classList.add("search-active");
     scrollInsideContainer(els.readerScroll, target, "center", "auto");
+    updateCurrentPageIndicator();
+    _saveResumeState(blockId, target.dataset?.bookPage || "");
   }
 }
 
@@ -1205,10 +1330,14 @@ async function goToBookPage(rawPage) {
   if (targetEl) {
     document.querySelectorAll(".search-active").forEach((x) => x.classList.remove("search-active"));
     targetEl.classList.add("search-active");
-    scrollInsideContainer(els.readerScroll, targetEl, "start", "smooth");
+    scrollInsideContainer(els.readerScroll, targetEl, "start", "auto");
+    if (els.pageJumpInput) {
+      els.pageJumpInput.placeholder = String(hit.block.book_page ?? targetStr);
+      els.pageJumpInput.blur();
+    }
+    _saveResumeState(hit.block.id, String(hit.block.book_page ?? targetStr));
     setTimeout(() => targetEl.classList.remove("search-active"), 2400);
-  }
-  if (els.pageJumpInput) {
+  } else if (els.pageJumpInput) {
     els.pageJumpInput.placeholder = String(hit.block.book_page ?? targetStr);
     els.pageJumpInput.blur();
   }
@@ -2111,26 +2240,68 @@ async function init() {
   await loadLibrary();
   await loadMemorySnapshot();
 
-  // Restore exact open book/chapter/scroll after a Refresh or app reopen
+  // Initialize reader & library zoom controllers BEFORE restoring open book
+  state.readerZoom = 1;
+  state.libraryZoom = 1;
+  window.applyReaderZoom = (val, persist = true) => {
+    const z = Math.round(Math.min(2.0, Math.max(0.7, Number(val) || 1)) * 100) / 100;
+    const sc = els.readerScroll;
+    const wasAtTop = !sc || sc.scrollTop <= 4;
+    const anchor = (!wasAtTop && state.view === "reader") ? _getReaderScrollAnchor() : null;
+
+    state.readerZoom = z;
+    _syncReaderZoomLayout();
+
+    if (sc && state.view === "reader") {
+      if (wasAtTop) {
+        sc.scrollTop = 0;
+      } else if (anchor?.anchorEl) {
+        _pinReaderAnchor(anchor.anchorEl, anchor.offsetFrac);
+      }
+      updateCurrentPageIndicator();
+      _saveResumeState();
+    }
+    if (persist) {
+      try { localStorage.setItem("smartbook_reader_zoom", String(z)); } catch (_) {}
+    }
+  };
+  window.applyLibraryZoom = (val, persist = true) => {
+    const z = Math.round(Math.min(1.4, Math.max(0.8, Number(val) || 1)) * 100) / 100;
+    state.libraryZoom = z;
+    if (els.libraryView) els.libraryView.style.zoom = String(z);
+    if (els.libZoomResetBtn) els.libZoomResetBtn.textContent = `${Math.round(z * 100)}%`;
+    if (persist) {
+      try { localStorage.setItem("smartbook_library_zoom", String(z)); } catch (_) {}
+    }
+  };
+  try {
+    const sr = Number(localStorage.getItem("smartbook_reader_zoom"));
+    if (sr >= 0.7 && sr <= 2.0) window.applyReaderZoom(sr, false);
+    const sl = Number(localStorage.getItem("smartbook_library_zoom"));
+    if (sl >= 0.8 && sl <= 1.4) window.applyLibraryZoom(sl, false);
+  } catch (_) {}
+
+  // Restore exact open book/chapter/block/page after a Refresh or app reopen
   try {
     const rawResume = localStorage.getItem("smartbook_resume_state");
     if (rawResume) {
       const r = JSON.parse(rawResume);
       if (r && r.view === "reader" && r.bookId) {
-        await openBook(r.bookId, r.chapterId || "");
-        if (r.scrollTop && els.readerScroll) {
-          setTimeout(() => { els.readerScroll.scrollTop = Number(r.scrollTop) || 0; }, 120);
-        }
+        _isRestoringPosition = true;
+        await openBook(r.bookId, r.chapterId || "", "", { restoreState: r });
       }
     }
-  } catch (_) {}
+  } catch (_) {
+    _isRestoringPosition = false;
+  }
 
   let scrollSaveTimer = null;
   if (els.readerScroll) {
     els.readerScroll.addEventListener("scroll", () => {
+      if (_isRestoringPosition) return;
       clearTimeout(scrollSaveTimer);
-      scrollSaveTimer = setTimeout(_saveResumeState, 220);
-    });
+      scrollSaveTimer = setTimeout(() => _saveResumeState(), 180);
+    }, { passive: true });
   }
   if (els.moreMenuBtn && els.moreMenuPopover) {
     els.moreMenuBtn.onclick = (e) => {
@@ -2168,11 +2339,17 @@ async function init() {
     }, { passive: true });
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) flushStudyTime("", true);
-    else touchStudyActivity();
+    if (document.hidden) {
+      _saveResumeState();
+      flushStudyTime("", true);
+    } else touchStudyActivity();
     renderStudyTimeBadge();
   });
-  window.addEventListener("pagehide", () => flushStudyTime("", true));
+  window.addEventListener("beforeunload", () => _saveResumeState());
+  window.addEventListener("pagehide", () => {
+    _saveResumeState();
+    flushStudyTime("", true);
+  });
   setInterval(() => {
     if (!isStudyCountingActive()) {
       renderStudyTimeBadge();
@@ -2334,70 +2511,6 @@ async function init() {
   if (els.closeAiDrawerBtn) {
     els.closeAiDrawerBtn.onclick = () => window.setAiDrawerOpen(false, true);
   }
-
-  // Reader & Library Zoom Controllers (persisted + Ctrl+ / Ctrl- / Ctrl+0 / Ctrl+Wheel)
-  state.readerZoom = 1;
-  state.libraryZoom = 1;
-  window.applyReaderZoom = (val, persist = true) => {
-    const z = Math.round(Math.min(2.0, Math.max(0.7, Number(val) || 1)) * 100) / 100;
-    const sc = els.readerScroll;
-    let anchorEl = null;
-    let offsetFrac = 0;
-    const wasAtTop = !sc || sc.scrollTop <= 4;
-    if (sc && !wasAtTop && state.view === "reader" && els.bookContent?.children?.length) {
-      const scR = sc.getBoundingClientRect();
-      const refY = scR.top + 60;
-      for (const el of els.bookContent.children) {
-        const r = el.getBoundingClientRect();
-        if (r.height > 0 && r.bottom >= refY) {
-          anchorEl = el;
-          offsetFrac = Math.max(-1.0, Math.min(1.5, (refY - r.top) / r.height));
-          break;
-        }
-      }
-    }
-
-    state.readerZoom = z;
-    if (els.bookContent) {
-      els.bookContent.style.zoom = String(z);
-      const avail = Math.max(360, (sc?.clientWidth || 960) - 72);
-      const fitUnzoomed = Math.min(740, Math.floor(avail / z));
-      els.bookContent.style.maxWidth = `${Math.max(320, fitUnzoomed)}px`;
-    }
-    if (els.zoomResetBtn) els.zoomResetBtn.textContent = `${Math.round(z * 100)}%`;
-
-    if (sc && state.view === "reader") {
-      if (wasAtTop) {
-        sc.scrollTop = 0;
-      } else if (anchorEl) {
-        void els.bookContent?.offsetHeight;
-        const scR2 = sc.getBoundingClientRect();
-        const elR2 = anchorEl.getBoundingClientRect();
-        const desiredTop = scR2.top + 60 - offsetFrac * elR2.height;
-        const delta = elR2.top - desiredTop;
-        sc.scrollTop = Math.max(0, sc.scrollTop + delta);
-      }
-      updateCurrentPageIndicator();
-    }
-    if (persist) {
-      try { localStorage.setItem("smartbook_reader_zoom", String(z)); } catch (_) {}
-    }
-  };
-  window.applyLibraryZoom = (val, persist = true) => {
-    const z = Math.round(Math.min(1.4, Math.max(0.8, Number(val) || 1)) * 100) / 100;
-    state.libraryZoom = z;
-    if (els.libraryView) els.libraryView.style.zoom = String(z);
-    if (els.libZoomResetBtn) els.libZoomResetBtn.textContent = `${Math.round(z * 100)}%`;
-    if (persist) {
-      try { localStorage.setItem("smartbook_library_zoom", String(z)); } catch (_) {}
-    }
-  };
-  try {
-    const sr = Number(localStorage.getItem("smartbook_reader_zoom"));
-    if (sr >= 0.7 && sr <= 2.0) window.applyReaderZoom(sr, false);
-    const sl = Number(localStorage.getItem("smartbook_library_zoom"));
-    if (sl >= 0.8 && sl <= 1.4) window.applyLibraryZoom(sl, false);
-  } catch (_) {}
 
   if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => window.applyReaderZoom(state.readerZoom - 0.1);
   if (els.zoomInBtn) els.zoomInBtn.onclick = () => window.applyReaderZoom(state.readerZoom + 0.1);
