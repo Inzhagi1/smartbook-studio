@@ -1589,6 +1589,15 @@ class StudioHandler(SimpleHTTPRequestHandler):
             self._send_json({"ok": True, "memory_count": snap["memory_count"]})
             return
 
+        if parsed.path == "/api/study-time":
+            bid = str(payload.get("book_id") or "").strip()
+            if not bid:
+                self._send_json({"error": "شناسه کتاب ارسال نشده است"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            total = db.add_study_seconds(bid, payload.get("seconds", 0))
+            self._send_json({"ok": True, "book_id": bid, "study_seconds": total})
+            return
+
         self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
     def do_DELETE(self) -> None:

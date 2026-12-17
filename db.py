@@ -68,6 +68,8 @@ def init_db() -> None:
                     progress_chapter_id TEXT DEFAULT '',
                     progress_block_id TEXT DEFAULT '',
                     progress_pct REAL DEFAULT 0.0,
+                    study_seconds INTEGER DEFAULT 0,
+                    last_studied_at INTEGER DEFAULT 0,
                     bibtex TEXT DEFAULT '',
                     cover_color TEXT DEFAULT '#2563eb',
                     created_at INTEGER DEFAULT 0,
@@ -159,6 +161,12 @@ def init_db() -> None:
                 );
                 """
             )
+            # Safe schema migrations for existing databases
+            existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(books)").fetchall()}
+            if "study_seconds" not in existing_cols:
+                conn.execute("ALTER TABLE books ADD COLUMN study_seconds INTEGER DEFAULT 0")
+            if "last_studied_at" not in existing_cols:
+                conn.execute("ALTER TABLE books ADD COLUMN last_studied_at INTEGER DEFAULT 0")
             # Ensure default collection exists
             now = int(time.time())
             conn.execute(
@@ -177,6 +185,8 @@ def _row_to_book(r: sqlite3.Row, col_map: dict[str, list[str]]) -> dict:
     except Exception:
         d["tags"] = []
     d["collections"] = col_map.get(d["id"], [])
+    d["study_seconds"] = int(d.get("study_seconds") or 0)
+    d["last_studied_at"] = int(d.get("last_studied_at") or 0)
     return d
 
 
@@ -346,6 +356,40 @@ def update_book_fields(book_id: str, updates: dict) -> dict | None:
         if k in updates:
             merged[k] = updates[k]
     return upsert_book(merged)
+
+
+def add_study_seconds(book_id: str, delta_seconds: int) -> int:
+    """Accumulate active reading duration (seconds) for a book and return total."""
+    clean_bid = (book_id or "").strip()
+    if not clean_bid:
+        return 0
+    try:
+        delta = int(delta_seconds)
+    except (TypeError, ValueError):
+        delta = 0
+    delta = max(0, min(delta, 300))
+    now = int(time.time())
+    with DB_LOCK:
+        conn = get_conn()
+        try:
+            if delta > 0:
+                conn.execute(
+                    """
+                    UPDATE books
+                    SET study_seconds = COALESCE(study_seconds, 0) + ?,
+                        last_studied_at = ?
+                    WHERE id = ?
+                    """,
+                    (delta, now, clean_bid),
+                )
+                conn.commit()
+            row = conn.execute(
+                "SELECT COALESCE(study_seconds, 0) AS s FROM books WHERE id = ?",
+                (clean_bid,),
+            ).fetchone()
+            return int(row["s"]) if row else 0
+        finally:
+            conn.close()
 
 
 def delete_book(book_id: str) -> None:

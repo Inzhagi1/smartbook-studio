@@ -40,6 +40,7 @@ const els = {
   brandTitle: document.getElementById("brandTitle"),
   brandSub: document.getElementById("brandSub"),
   chapterSelect: document.getElementById("chapterSelect"),
+  studyTimeBadge: document.getElementById("studyTimeBadge"),
   searchInput: document.getElementById("searchInput"),
   searchModeBtn: document.getElementById("searchModeBtn"),
   searchCount: document.getElementById("searchCount"),
@@ -483,6 +484,7 @@ function renderBooksGrid() {
         <span>${b.total_chapters} فصل</span>
         <span>${b.total_pages} صفحه</span>
         <span>${b.total_graphics} شکل</span>
+        <span>⏱️ ${escHtml(formatStudyDuration(b.study_seconds || 0))}</span>
       </div>
       ${tagsHtml ? `<div class="chip-row">${tagsHtml}</div>` : ""}
       <div class="book-card-actions">
@@ -518,7 +520,7 @@ function renderInspector() {
   els.inspStatusBadge.className = `status-pill ${b.status}`;
   els.inspStatusBadge.textContent = statusLabel(b.status);
   els.inspStarBtn.textContent = Number(b.starred) ? "⭐" : "☆";
-  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول`;
+  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول · ⏱️ مطالعه: ${formatStudyDuration(b.study_seconds || 0)}`;
   els.inspIsbn.value = b.isbn || "";
   els.inspIsbnMsg.textContent = "";
   els.inspTitle.value = b.title || "";
@@ -554,7 +556,87 @@ function _saveResumeState() {
   } catch (_) {}
 }
 
+const studyTimer = {
+  lastActivityTs: Date.now(),
+  pendingSeconds: 0,
+  flushing: false,
+};
+
+function formatStudyDuration(totalSeconds) {
+  const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  if (s === 0) return "0 دقیقه";
+  if (s < 60) return `${s} ثانیه`;
+  if (s < 3600) return `${Math.floor(s / 60)} دقیقه`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return m > 0 ? `${h} ساعت و ${m} دقیقه` : `${h} ساعت`;
+}
+
+function formatStudyHms(totalSeconds) {
+  const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const h = String(Math.floor(s / 3600)).padStart(2, "0");
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const sec = String(s % 60).padStart(2, "0");
+  return `${h}:${m}:${sec}`;
+}
+
+function touchStudyActivity() {
+  studyTimer.lastActivityTs = Date.now();
+}
+
+function isStudyCountingActive() {
+  if (state.view !== "reader" || !state.activeBook || document.hidden) return false;
+  if (typeof liveState !== "undefined" && liveState.connected) return true;
+  return (Date.now() - studyTimer.lastActivityTs) < 90000;
+}
+
+function renderStudyTimeBadge() {
+  if (!els.studyTimeBadge) return;
+  if (state.view !== "reader" || !state.activeBook) {
+    els.studyTimeBadge.classList.add("hidden");
+    return;
+  }
+  const sec = Number(state.activeBook.study_seconds || 0);
+  const active = isStudyCountingActive();
+  els.studyTimeBadge.classList.remove("hidden");
+  els.studyTimeBadge.classList.toggle("active", active);
+  els.studyTimeBadge.title = `مدت مطالعهٔ ثبت‌شدهٔ این کتاب: ${formatStudyHms(sec)} (ثبت خودکار هنگام مطالعه یا ندای کتاب)`;
+  els.studyTimeBadge.innerHTML = `<span class="study-dot"></span><span>⏱️ ${escHtml(formatStudyDuration(sec))}</span>`;
+}
+
+async function flushStudyTime(bookId = "", keepalive = false) {
+  const bid = bookId || state.activeBook?.id || "";
+  const delta = Math.floor(studyTimer.pendingSeconds);
+  if (!bid || delta <= 0 || studyTimer.flushing) return;
+  studyTimer.pendingSeconds = 0;
+  studyTimer.flushing = true;
+  try {
+    const res = await fetch("/api/study-time", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ book_id: bid, seconds: delta }),
+      keepalive: Boolean(keepalive),
+    });
+    if (res.ok && !keepalive) {
+      const data = await res.json();
+      if (typeof data.study_seconds === "number") {
+        const b = state.books.find((x) => x.id === bid);
+        if (b) b.study_seconds = data.study_seconds;
+        if (state.activeBook && state.activeBook.id === bid) {
+          state.activeBook.study_seconds = data.study_seconds;
+          renderStudyTimeBadge();
+        }
+      }
+    }
+  } catch (_) {
+    studyTimer.pendingSeconds += delta;
+  } finally {
+    studyTimer.flushing = false;
+  }
+}
+
 function showLibraryView() {
+  if (state.activeBook?.id) flushStudyTime(state.activeBook.id, true);
   state.view = "library";
   _saveResumeState();
   els.libraryView.classList.remove("hidden");
@@ -562,9 +644,10 @@ function showLibraryView() {
   els.backToLibBtn.classList.add("hidden");
   els.toggleTocBtn.classList.add("hidden");
   els.chapterSelect.classList.add("hidden");
+  if (els.studyTimeBadge) els.studyTimeBadge.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.5.2";
+  els.brandSub.textContent = "Zotero + AI Library · v1.6.0";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -574,6 +657,9 @@ function showLibraryView() {
    READER VIEW LOGIC (BOOK + HIGHLIGHTS + AI + MEMORY)
    ========================================================= */
 async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
+  if (state.activeBook?.id && state.activeBook.id !== bookId) {
+    await flushStudyTime(state.activeBook.id, true);
+  }
   const book = state.books.find((x) => x.id === bookId) || (await (await fetch("/api/library")).json()).books.find((x) => x.id === bookId);
   if (!book) return;
   if (book.status === "reference_only") {
@@ -583,6 +669,8 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "") {
   state.activeBook = book;
   state.selectedBookId = book.id;
   state.view = "reader";
+  touchStudyActivity();
+  renderStudyTimeBadge();
 
   els.libraryView.classList.add("hidden");
   els.readerView.classList.remove("hidden");
@@ -1467,7 +1555,9 @@ function buildProfileAndQuotaHtml(snap) {
   const explained = Array.isArray(prof.already_explained) ? prof.already_explained : [];
   const focus = Array.isArray(prof.focus_areas) ? prof.focus_areas : [];
 
+  const totalStudySec = (state.books || []).reduce((acc, b) => acc + Number(b.study_seconds || 0), 0);
   let pHtml = "";
+  if (totalStudySec > 0) pHtml += `<div><strong>⏱️ مجموع زمان مطالعه کل کتابخانه:</strong> ${escHtml(formatStudyDuration(totalStudySec))}</div>`;
   if (prof.recent_summary) pHtml += `<div><strong>مسیر فعلی:</strong> ${escHtml(prof.recent_summary)}</div>`;
   else pHtml += `<div class="empty-hint">با مطالعه کتاب‌ها و گفتگو، هوش مصنوعی سطح شما را بین همه کتاب‌ها به خاطر می‌سپارد.</div>`;
   if (explained.length) {
@@ -1800,12 +1890,39 @@ async function init() {
   }
   if (els.refreshAppBtn) {
     els.refreshAppBtn.onclick = () => {
+      flushStudyTime("", true);
       _saveResumeState();
       const u = new URL(window.location.href);
       u.searchParams.set("v", String(Date.now()));
       window.location.replace(u.toString());
     };
   }
+  ["mousemove", "mousedown", "keydown", "wheel", "touchstart"].forEach((ev) => {
+    window.addEventListener(ev, touchStudyActivity, { passive: true });
+  });
+  if (els.readerScroll) {
+    els.readerScroll.addEventListener("scroll", touchStudyActivity, { passive: true });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushStudyTime("", true);
+    else touchStudyActivity();
+    renderStudyTimeBadge();
+  });
+  window.addEventListener("pagehide", () => flushStudyTime("", true));
+  setInterval(() => {
+    if (!isStudyCountingActive()) {
+      renderStudyTimeBadge();
+      return;
+    }
+    state.activeBook.study_seconds = Number(state.activeBook.study_seconds || 0) + 1;
+    const bookInList = state.books.find((x) => x.id === state.activeBook.id);
+    if (bookInList) bookInList.study_seconds = state.activeBook.study_seconds;
+    studyTimer.pendingSeconds += 1;
+    renderStudyTimeBadge();
+    if (studyTimer.pendingSeconds >= 15) {
+      flushStudyTime(state.activeBook.id, false);
+    }
+  }, 1000);
   if (els.loadChapterHistoryBtn) {
     els.loadChapterHistoryBtn.onclick = () => {
       if (state.activeBook) loadBookChatHistory(state.activeBook.id, state.activeChapterId, true);

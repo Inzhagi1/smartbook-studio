@@ -202,6 +202,12 @@ def run_all() -> None:
         assert "isbn={9780387448978}" in ref_up["book"]["bibtex"]
         assert "year={2007}" in ref_up["book"]["bibtex"]
 
+        # 5d. Study Time Accumulation API on temporary imported test book (verifying server-side 300s clamp + accumulation)
+        st_time1, _, tm1 = _req("/api/study-time", "POST", {"book_id": imported_book_id, "seconds": 3600})
+        assert st_time1 == 200 and tm1["ok"] and tm1["study_seconds"] == 300
+        st_time2, _, tm2 = _req("/api/study-time", "POST", {"book_id": imported_book_id, "seconds": 240})
+        assert st_time2 == 200 and tm2["ok"] and tm2["study_seconds"] == 540
+
         # 6. Playwright Desktop UI Test (Library View + Reader View + Highlights + Reply Popover)
         errs = []
         with sync_playwright() as p:
@@ -234,11 +240,14 @@ def run_all() -> None:
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light"
             card_cnt = page.locator(".book-card").count()
             assert card_cnt >= 2, f"Expected >=2 book cards, got {card_cnt}"
+            assert "9 دقیقه" in page.locator(f'.book-card[data-book-id="{imported_book_id}"] .book-card-meta').inner_text()
             page.screenshot(path=str(BASE / "preview_lib.png"))
 
-            # Open Carey & Sundberg Reader & test Refresh position restore
+            # Open Carey & Sundberg Reader & test Refresh position restore + live study badge
             page.locator('.book-card[data-book-id="carey_sundberg_part_a"] .card-open-btn').click()
             page.wait_for_selector("#ch04_b_0004")
+            page.wait_for_selector("#studyTimeBadge:not(.hidden)")
+            assert page.evaluate("() => formatStudyDuration(75) === '1 دقیقه' && formatStudyDuration(3725) === '1 ساعت و 2 دقیقه'")
             page.wait_for_timeout(300)
             assert page.locator("#refreshAppBtn").is_visible()
             page.locator("#refreshAppBtn").click()
