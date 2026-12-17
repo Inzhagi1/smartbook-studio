@@ -557,8 +557,8 @@ def run_all() -> None:
                 Path(up_res["pdf_path"]).unlink(missing_ok=True)
             page.locator("#closeImportModalBtn").click()
 
-            # Verify Refresh (#refreshAppBtn) preserves exact reading page/block even at 120% zoom + async images
-            page.evaluate("() => openBook('basic_1h_and_13c_nmr_spe_efc1dc', 'ch06')")
+            # Verify Refresh (#refreshAppBtn) preserves exact reading page/block AND maxWidth even with AI drawer collapsed + 120% zoom
+            page.evaluate("() => { window.setAiDrawerOpen(false, true); return openBook('basic_1h_and_13c_nmr_spe_efc1dc', 'ch06'); }")
             page.wait_for_selector("#readerView:not(.hidden)")
             page.wait_for_selector("#ch06_b_0231", timeout=10000)
             page.evaluate("() => window.applyReaderZoom(1.2)")
@@ -568,7 +568,7 @@ def run_all() -> None:
             before_ref = page.evaluate("""() => {
                 const ph = document.getElementById('pageJumpInput')?.placeholder || '';
                 const a = _getReaderScrollAnchor();
-                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '' };
+                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '', mw: els.bookContent?.style.maxWidth || '', st: els.readerScroll?.scrollTop || 0 };
             }""")
             assert before_ref["ph"] == "114" or before_ref["page"] == "114", f"Failed jump to p114: {before_ref}"
             page.locator("#moreMenuBtn").click()
@@ -579,10 +579,12 @@ def run_all() -> None:
             after_ref = page.evaluate("""() => {
                 const ph = document.getElementById('pageJumpInput')?.placeholder || '';
                 const a = _getReaderScrollAnchor();
-                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '', zoom: state.readerZoom };
+                return { ph, blockId: a?.blockId || '', page: a?.bookPage || '', zoom: state.readerZoom, mw: els.bookContent?.style.maxWidth || '', st: els.readerScroll?.scrollTop || 0 };
             }""")
             assert after_ref["page"] == "114" and after_ref["ph"] == "114", f"Refresh drifted off p114! before={before_ref} after={after_ref}"
             assert after_ref["zoom"] == 1.2, f"Zoom lost on refresh: {after_ref}"
+            assert after_ref["mw"] == before_ref["mw"], f"maxWidth shifted on refresh! before={before_ref} after={after_ref}"
+            assert abs(after_ref["st"] - before_ref["st"]) <= 15, f"scrollTop shifted on refresh! before={before_ref} after={after_ref}"
 
             # Now return to Library and click «مطالعه» on the Balci card -> must resume directly at p114!
             page.locator("#backToLibBtn").click()
@@ -603,7 +605,7 @@ def run_all() -> None:
             balci_row = next((b for b in lib_after.get("books", []) if b["id"] == "basic_1h_and_13c_nmr_spe_efc1dc"), {})
             assert balci_row.get("progress_chapter_id") == "ch06" and balci_row.get("progress_block_id"), f"DB progress missing: {balci_row}"
 
-            page.evaluate("() => { window.applyReaderZoom(1); localStorage.removeItem('smartbook_resume_state'); localStorage.removeItem('smartbook_book_progress'); }")
+            page.evaluate("() => { window.applyReaderZoom(1); window.setAiDrawerOpen(true, true); localStorage.removeItem('smartbook_resume_state'); localStorage.removeItem('smartbook_book_progress'); }")
             browser.close()
 
         assert not errs, f"Playwright browser errors: {errs}"

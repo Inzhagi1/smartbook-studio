@@ -9,6 +9,15 @@
 
 ---
 
+## &rlm;[1.12.6] — 2026-12-17
+
+### 🐛 رفع اشکالات
+- **جلوگیری از تغییر عرض متن (`4000px` پرش به عقب) هنگام رفرش با پنل بسته‌شده و غیرفعال‌کردن کَش فایل‌های کتاب:**
+  - اعمال وضعیت باز یا بسته بودن سایدبار هوش مصنوعی (<code dir="ltr">setAiDrawerOpen</code>) پیش از باز کردن کتاب در شروع برنامه، تا عرض <code dir="ltr">#bookContent</code> (<code dir="ltr">maxWidth</code>) پیش و پس از رفرش دقیقاً یکسان بماند و با تغییر <code dir="ltr">4000px</code> ارتفاع، صفحه به عقب نپرد.
+  - افزودن <code dir="ltr">ResizeObserver</code> و <code dir="ltr">document.fonts.ready</code> به <code dir="ltr">_restoreReaderPosition</code> همراه با <code dir="ltr">overflow-anchor: none</code>، هم‌گام‌سازی خودکار عرض هنگام باز/بستن سایدبارها، و افزودن <code dir="ltr">Cache-Control: no-store</code> روی <code dir="ltr">/books/</code> در <code dir="ltr">app_server.py</code> تا فایل‌های ویرایش‌شده (<code dir="ltr">JSON</code> و تصاویر) پس از رفرش فوراً بدون کَش بارگذاری شوند.
+
+---
+
 ## &rlm;[1.12.5] — 2026-12-17
 
 ### 🐛 رفع اشکالات

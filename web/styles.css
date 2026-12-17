@@ -1029,7 +1029,8 @@ body {
   min-height: 0;
   overflow: hidden;
 }
-.reader-main { overflow: auto; }
+.reader-main { overflow: auto; overflow-anchor: none; }
+#bookContent { overflow-anchor: none; }
 .app-zoom-bar {
   display: inline-flex;
   align-items: center;

@@ -738,6 +738,8 @@ function _restoreReaderPosition(r) {
 
   applyTarget();
   let stopped = false;
+  let ro = null;
+  let doneTimer = null;
   const cleanup = () => {
     if (stopped) return;
     stopped = true;
@@ -746,6 +748,7 @@ function _restoreReaderPosition(r) {
     ["wheel", "touchstart", "mousedown", "keydown"].forEach((ev) => {
       window.removeEventListener(ev, cleanup);
     });
+    if (ro) { try { ro.disconnect(); } catch (_) {} ro = null; }
     clearTimeout(doneTimer);
     _saveResumeState();
   };
@@ -754,7 +757,7 @@ function _restoreReaderPosition(r) {
     window.addEventListener(ev, cleanup, { passive: true, once: true });
   });
 
-  // Re-pin exact block while images above load & resize (up to 2.2s, cancelled immediately on user input)
+  // Re-pin exact block while images/fonts/layout settle (up to 2.2s, cancelled immediately on user input)
   requestAnimationFrame(() => { if (!stopped) applyTarget(); });
   for (const img of els.bookContent.querySelectorAll("img")) {
     if (!img.complete) {
@@ -762,7 +765,16 @@ function _restoreReaderPosition(r) {
       img.addEventListener("error", () => { if (!stopped) applyTarget(); }, { once: true });
     }
   }
-  const doneTimer = setTimeout(cleanup, 2200);
+  if (typeof ResizeObserver === "function" && els.bookContent) {
+    ro = new ResizeObserver(() => {
+      if (!stopped) applyTarget();
+    });
+    ro.observe(els.bookContent);
+  }
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(() => { if (!stopped) applyTarget(); }).catch(() => {});
+  }
+  doneTimer = setTimeout(cleanup, 2200);
 }
 
 const studyTimer = {
@@ -913,7 +925,7 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.5";
+  els.brandSub.textContent = "Zotero + AI Library · v1.12.6";
   els.searchInput.placeholder = "Search all books, formulas, or page #...";
   loadLibrary();
   loadMemorySnapshot();
@@ -2332,6 +2344,31 @@ async function init() {
   await loadLibrary();
   await loadMemorySnapshot();
 
+  // Initialize AI drawer & zoom controllers BEFORE restoring open book so maxWidth matches exact saved layout
+  window.setAiDrawerOpen = (open, persist = true) => {
+    if (!els.aiDrawer) return;
+    const anchor = (state.view === "reader" && !_isRestoringPosition) ? _getReaderScrollAnchor() : null;
+    els.aiDrawer.classList.toggle("collapsed", !open);
+    if (els.toggleAiBtn) {
+      els.toggleAiBtn.classList.toggle("is-open", Boolean(open));
+      els.toggleAiBtn.title = open ? "بستن پنل چت و دستیار (Ctrl+J)" : "باز کردن پنل چت و دستیار (Ctrl+J)";
+    }
+    if (persist) {
+      try { localStorage.setItem("smartbook_ai_drawer_collapsed", open ? "0" : "1"); } catch (_) {}
+    }
+    if (state.view === "reader") {
+      const resync = () => {
+        _syncReaderZoomLayout();
+        if (anchor?.anchorEl && !_isRestoringPosition) _pinReaderAnchor(anchor.anchorEl, anchor.offsetFrac);
+      };
+      resync();
+      setTimeout(resync, 250);
+    }
+  };
+  let savedDrawerCollapsed = false;
+  try { savedDrawerCollapsed = localStorage.getItem("smartbook_ai_drawer_collapsed") === "1"; } catch (_) {}
+  window.setAiDrawerOpen(!savedDrawerCollapsed, false);
+
   // Initialize reader & library zoom controllers BEFORE restoring open book
   state.readerZoom = 1;
   state.libraryZoom = 1;
@@ -2581,22 +2618,18 @@ async function init() {
 
   // Topbar Navigation & Controls
   els.backToLibBtn.onclick = showLibraryView;
-  els.toggleTocBtn.onclick = () => els.tocSidebar.classList.toggle("collapsed");
-
-  window.setAiDrawerOpen = (open, persist = true) => {
-    if (!els.aiDrawer) return;
-    els.aiDrawer.classList.toggle("collapsed", !open);
-    if (els.toggleAiBtn) {
-      els.toggleAiBtn.classList.toggle("is-open", Boolean(open));
-      els.toggleAiBtn.title = open ? "بستن پنل چت و دستیار (Ctrl+J)" : "باز کردن پنل چت و دستیار (Ctrl+J)";
-    }
-    if (persist) {
-      try { localStorage.setItem("smartbook_ai_drawer_collapsed", open ? "0" : "1"); } catch (_) {}
+  els.toggleTocBtn.onclick = () => {
+    const anchor = state.view === "reader" ? _getReaderScrollAnchor() : null;
+    els.tocSidebar.classList.toggle("collapsed");
+    if (state.view === "reader") {
+      const resync = () => {
+        _syncReaderZoomLayout();
+        if (anchor?.anchorEl) _pinReaderAnchor(anchor.anchorEl, anchor.offsetFrac);
+      };
+      resync();
+      setTimeout(resync, 250);
     }
   };
-  let savedDrawerCollapsed = false;
-  try { savedDrawerCollapsed = localStorage.getItem("smartbook_ai_drawer_collapsed") === "1"; } catch (_) {}
-  window.setAiDrawerOpen(!savedDrawerCollapsed, false);
   if (els.toggleAiBtn) {
     els.toggleAiBtn.onclick = () => window.setAiDrawerOpen(els.aiDrawer.classList.contains("collapsed"), true);
   }
