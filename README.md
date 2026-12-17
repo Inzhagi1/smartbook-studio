@@ -3,7 +3,7 @@
 # &rlm;📚 SmartBook Studio — کتابخانه هوشمند علمی و مطالعه با هوش مصنوعی
 
 <p dir="ltr" align="center">
-  <img src="https://img.shields.io/badge/version-v1.7.0-2563eb?style=flat-square" alt="Version v1.7.0" />
+  <img src="https://img.shields.io/badge/version-v1.8.0-2563eb?style=flat-square" alt="Version v1.8.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20Desktop%20(WebView2)-0d9488?style=flat-square" alt="Windows Desktop" />
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/AI-Gemini%20Live%20%2B%20Router-4f46e5?style=flat-square" alt="Gemini Live + Router" />
@@ -22,9 +22,7 @@
 - **ثبت کتاب با کد ISBN یا PDF:**
   - وارد کردن کد شابک (**ISBN**) برای دریافت خودکار عنوان، نویسنده، ناشر، سال و BibTeX از Open Library و Google Books (حتی بدون فایل PDF به‌عنوان «مرجع کتاب» قابل ثبت است و بعداً می‌توانید PDF را وصل کنید).
   - واردکردن هر فایل PDF با دکمهٔ «انتخاب فایل» و استخراج خودکار فصل‌ها، متن، جداول و شکل‌ها.
-- **مطالعه تعاملی و روتر هوشمند مدل‌ها:**
-  - انتخاب هر جمله یا پاراگراف برای **توضیح ساده**، **مکانیسم و چرایی**، **ترجمه فارسی دقیق** یا **پرسش سفارشی**، به‌علاوه امکان **ریپلای مستقیم روی بخشی از پاسخ هوش مصنوعی**.
-  - تقسیم خودکار کار بین مدل‌های فعال Gemini و Gemma در حالت «هوشمند» و نگهداری **پروفایل یادگیری مشترک** تا مطالب تکراری بی‌مورد تکرار نشوند.
+- **مطالعه تعاملی، زوم اختصاصی و پنل جمع‌شوندهٔ چت:** امکان **بزرگ‌نمایی و کوچک‌نمایی (Zoom In/Out)** با دکمه‌های روی صفحه یا کلیدهای <code dir="ltr">Ctrl + / - / 0</code>، **بستن و باز کردن پنل چت سمت راست (<code dir="ltr">💬</code> / <code dir="ltr">Ctrl+J</code>)** برای مطالعهٔ تمام‌صفحه، انتخاب متن برای توضیح/مکانیسم/ترجمه/سؤال و ریپلای مستقیم روی پاسخ‌ها.
 - **بزرگنمایی تعاملی تصاویر و جداول:** کلیک روی هر شکل، طرحواره یا جدول، آن را با قابلیت زوم (اسکرول، دوبار کلیک، ۲x و جابه‌جایی با ماوس) باز می‌کند.
 - **🎙️ ندای کتاب (گفتگوی صوتی زنده با Gemini Live):**
   - دسترسی مستقیم به متن کامل کتاب‌ها، فصل‌ها، صفحه‌ها و بخش‌های شماره‌دار (مثلاً گفتن «بخش ۴.۱ را بخوان و ترجمه کن»).
@@ -139,7 +137,7 @@ py -3 verify_studio.py
 | &rlm;<code dir="ltr">web/</code> | رابط کاربری (`index.html`, `styles.css`, `app.js`, `pcm-processor.js`) |
 | &rlm;<code dir="ltr">requirements.txt</code> | فهرست بسته‌های مورد نیاز پایتون |
 | &rlm;<code dir="ltr">.env.example</code> | الگوی تنظیم کلید API (بدون کلید واقعی) |
-| &rlm;<code dir="ltr">VERSION</code> · <code dir="ltr">CHANGELOG.md</code> | شماره نسخهٔ فعلی (`1.7.0`) و تاریخچه تغییرات نسخه‌ها |
+| &rlm;<code dir="ltr">VERSION</code> · <code dir="ltr">CHANGELOG.md</code> | شماره نسخهٔ فعلی (`1.8.0`) و تاریخچه تغییرات نسخه‌ها |
 | &rlm;<code dir="ltr">LICENSE</code> | مجوز متن‌باز MIT |
 
 </div>

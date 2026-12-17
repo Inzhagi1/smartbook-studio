@@ -242,6 +242,11 @@ def run_all() -> None:
             card_cnt = page.locator(".book-card").count()
             assert card_cnt >= 2, f"Expected >=2 book cards, got {card_cnt}"
             assert "9 دقیقه" in page.locator(f'.book-card[data-book-id="{imported_book_id}"] .book-card-meta').inner_text()
+            assert page.locator("#libZoomResetBtn").inner_text().strip() == "100%"
+            page.locator("#libZoomInBtn").click()
+            assert page.locator("#libZoomResetBtn").inner_text().strip() == "110%"
+            page.locator("#libZoomResetBtn").click()
+            assert page.locator("#libZoomResetBtn").inner_text().strip() == "100%"
             page.screenshot(path=str(BASE / "preview_lib.png"))
 
             # Open Carey & Sundberg Reader & test Refresh position restore + live study badge
@@ -255,6 +260,19 @@ def run_all() -> None:
                 return { sbRight: sb.right, scLeft: sc.left };
             }""")
             assert topbar_fit["sbRight"] <= topbar_fit["scLeft"] + 2, f"Study badge overlaps search box: {topbar_fit}"
+            # Verify Reader Zoom In / Out & Reset + Collapsible AI Drawer toggle
+            assert page.locator("#zoomResetBtn").inner_text().strip() == "100%"
+            page.locator("#zoomInBtn").click()
+            assert page.locator("#zoomResetBtn").inner_text().strip() == "110%"
+            assert page.evaluate("() => document.getElementById('bookContent').style.zoom") == "1.1"
+            page.locator("#zoomOutBtn").click()
+            assert page.locator("#zoomResetBtn").inner_text().strip() == "100%"
+            page.locator("#closeAiDrawerBtn").click()
+            page.wait_for_timeout(240)
+            assert page.locator("#aiDrawer").evaluate("e => e.classList.contains('collapsed') && e.getBoundingClientRect().width <= 1")
+            page.locator("#toggleAiBtn").click()
+            page.wait_for_timeout(240)
+            assert page.locator("#aiDrawer").evaluate("e => !e.classList.contains('collapsed') && e.getBoundingClientRect().width >= 350")
             page.screenshot(path=str(BASE / "preview_reader.png"))
             page.wait_for_timeout(300)
             assert page.locator("#refreshAppBtn").is_visible()
