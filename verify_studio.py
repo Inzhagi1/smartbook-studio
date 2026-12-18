@@ -101,11 +101,12 @@ def run_all() -> None:
         assert data["book_count"] >= 1, f"Expected migrated book, got {data}"
         assert data["default_model"] == "auto"
 
-        # 1. Test universal PDF ingestion
-        with tempfile.TemporaryDirectory() as td:
-            sample_pdf = Path(td) / "sample_organic.pdf"
-            _create_sample_pdf(sample_pdf)
-
+        # 1. Test universal PDF ingestion through the secure uploads directory
+        uploads_dir = db.BOOKS_DIR / "_uploads"
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        sample_pdf = uploads_dir / f"{time.time_ns()}_sample_organic.pdf"
+        _create_sample_pdf(sample_pdf)
+        try:
             st, _, imp = _req("/api/books/import", "POST", {
                 "pdf_path": str(sample_pdf),
                 "title": "Sample Test Chemistry PDF",
@@ -129,6 +130,9 @@ def run_all() -> None:
 
             assert j["book"]["total_chapters"] == 2
             assert j["book"]["total_graphics"] >= 1
+
+        finally:
+            sample_pdf.unlink(missing_ok=True)
 
         # 2. Cross-book FTS5 search hits BOTH Carey & Sundberg and imported book
         _, _, sr = _req("/api/search?q=nucleophilic&mode=fts")

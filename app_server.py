@@ -42,6 +42,7 @@ WEB_DIR = BASE_DIR / "web"
 ENV_PATH = BASE_DIR / ".env"
 DEFAULT_PORT = 8768
 
+SERVER_PORT = int(os.environ.get("PORT", str(DEFAULT_PORT)))
 SESSION_LOCK = threading.Lock()
 ACTIVE_CLIENTS = 0
 EVER_CONNECTED = False
@@ -75,10 +76,14 @@ def save_env(updates: dict[str, str]) -> None:
     cur = load_env()
     for k, v in updates.items():
         if v is not None:
-            cur[k] = v.strip()
+            clean = re.sub(r"[\r\n\x00-\x1f]", "", str(v)).strip()
+            if k == "DEFAULT_MODEL":
+                clean = resolve_model(clean)
+            cur[k] = clean
     lines = ["# Local configuration for SmartBook Studio"]
     for k, v in cur.items():
-        lines.append(f"{k}={v}")
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):
+            lines.append(f"{k}={re.sub(r'[\r\n\x00-\x1f]', '', str(v))}")
     ENV_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -88,6 +93,14 @@ def mask_key(key: str) -> str:
     if len(key) <= 8:
         return "*" * len(key)
     return key[:4] + "..." + key[-4:]
+
+
+def safe_export_filename(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(value or "")).strip("._")[:80] or "export"
+
+
+def safe_book_id(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", str(value or "")).strip("_-_")[:80]
 
 
 def _format_profile_context(lang: str, profile: dict | None) -> str:
@@ -276,12 +289,14 @@ def _pick_thinking_level(levels: tuple[str, ...], task_class: str) -> str | None
 
 def _resolve_book_image_path(book_id: str, image_rel: str) -> Path | None:
     safe_rel = image_rel.lstrip("/").replace("\\", "/")
+    if ".." in Path(safe_rel).parts:
+        return None
     if safe_rel.startswith("books/"):
         img_file = (BASE_DIR / safe_rel).resolve()
         root = db.BOOKS_DIR.resolve()
     else:
-        img_file = (db.BOOKS_DIR / book_id / safe_rel).resolve()
-        root = (db.BOOKS_DIR / book_id).resolve()
+        root = db.BOOKS_DIR.resolve()
+        img_file = (root / book_id / safe_rel).resolve()
     if root in img_file.parents and img_file.exists() and img_file.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
         return img_file
     return None
@@ -661,8 +676,10 @@ def _read_book_target(
             sec_pat = re.compile(rf"(?:^|\s){re.escape(target_sec_num)}(?:\.(?=\s|$)|(?=\s|$|:|,))")
             for cm in chapters_meta:
                 cid = cm.get("id", "")
-                cfile = ch_dir / f"{cid}.json"
-                if not cfile.exists():
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", cid):
+                    continue
+                cfile = (ch_dir / f"{cid}.json").resolve()
+                if ch_dir.resolve() not in cfile.parents or not cfile.exists():
                     continue
                 cdata = json.loads(cfile.read_text(encoding="utf-8"))
                 blocks = cdata.get("blocks") or []
@@ -701,8 +718,10 @@ def _read_book_target(
         if page_norm:
             for cm in chapters_meta:
                 cid = cm.get("id", "")
-                cfile = ch_dir / f"{cid}.json"
-                if not cfile.exists():
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", cid):
+                    continue
+                cfile = (ch_dir / f"{cid}.json").resolve()
+                if ch_dir.resolve() not in cfile.parents or not cfile.exists():
                     continue
                 cdata = json.loads(cfile.read_text(encoding="utf-8"))
                 blocks = cdata.get("blocks") or []
@@ -780,8 +799,12 @@ def _read_book_target(
         # If book exists but no specific section given, read opening blocks of first substantive chapter
         idx = _load_book_index(resolved_bid) or {}
         for cm in idx.get("chapters") or []:
-            cfile = db.BOOKS_DIR / resolved_bid / "chapters" / f"{cm['id']}.json"
-            if cfile.exists():
+            cid = str(cm.get("id") or "")
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", cid):
+                continue
+            cfile = (db.BOOKS_DIR / resolved_bid / "chapters" / f"{cid}.json").resolve()
+            ch_root = (db.BOOKS_DIR / resolved_bid / "chapters").resolve()
+            if ch_root in cfile.parents and cfile.exists():
                 cdata = json.loads(cfile.read_text(encoding="utf-8"))
                 b_meta = next((b for b in ready_books if b["id"] == resolved_bid), {})
                 matches.append({
@@ -859,6 +882,24 @@ class StudioHandler(SimpleHTTPRequestHandler):
             self.send_header("Pragma", "no-cache")
         super().end_headers()
 
+    def _check_local_request(self, write: bool = False) -> bool:
+        host = (self.headers.get("Host") or "").strip().lower()
+        allowed_hosts = {
+            f"127.0.0.1:{SERVER_PORT}",
+            f"localhost:{SERVER_PORT}",
+        }
+        if host not in allowed_hosts:
+            self._send_json({"error": "Local-only request"}, status=HTTPStatus.FORBIDDEN)
+            return False
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin and origin not in {f"http://127.0.0.1:{SERVER_PORT}", f"http://localhost:{SERVER_PORT}"}:
+            self._send_json({"error": "Invalid origin"}, status=HTTPStatus.FORBIDDEN)
+            return False
+        if write and not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+            self._send_json({"error": "Expected application/json"}, status=HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            return False
+        return True
+
     def _send_json(self, obj: object, status: int = 200) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -874,6 +915,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def do_GET(self) -> None:
+        if not self._check_local_request(write=False):
+            return
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/favicon.ico":
             self.send_response(HTTPStatus.NO_CONTENT)
@@ -1069,7 +1112,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
             raw = content.encode("utf-8-sig" if fmt == "anki" else "utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
-            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_export_filename(fname)}"')
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
@@ -1084,6 +1127,20 @@ class StudioHandler(SimpleHTTPRequestHandler):
 
         # Raw binary PDF upload endpoint for instant native <input type="file"> & drag-drop
         if parsed.path == "/api/books/upload":
+            if not self._check_local_request(write=False):
+                return
+            if (self.headers.get("Content-Type") or "").lower().split(";")[0] != "application/pdf":
+                self._send_json({"error": "Expected application/pdf"}, status=HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+            except ValueError:
+                length = 0
+            if length <= 0 or length > 200 * 1024 * 1024:
+                self._send_json({"error": "حجم PDF نامعتبر است."}, status=HTTPStatus.BAD_REQUEST)
+                return
+            if not self._check_local_request(write=False):
+                return
             touch_activity()
             qs = urllib.parse.parse_qs(parsed.query)
             raw_name = (qs.get("filename") or ["book.pdf"])[0]
@@ -1092,8 +1149,9 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 clean_name += ".pdf"
             upload_dir = db.BOOKS_DIR / "_uploads"
             upload_dir.mkdir(parents=True, exist_ok=True)
-            dest = upload_dir / f"{int(time.time())}_{clean_name}"
+            dest = upload_dir / f"{time.time_ns()}_{clean_name}"
 
+            length = int(self.headers.get("Content-Length", "0") or "0")
             length = int(self.headers.get("Content-Length", "0") or "0")
             if length <= 0:
                 self._send_json({"error": "فایل PDF خالی است."}, status=HTTPStatus.BAD_REQUEST)
@@ -1106,7 +1164,18 @@ class StudioHandler(SimpleHTTPRequestHandler):
                         break
                     f.write(chunk)
                     remaining -= len(chunk)
+            if remaining > 0:
+                dest.unlink(missing_ok=True)
+                self._send_json({"error": "آپلود PDF ناقص است."}, status=HTTPStatus.BAD_REQUEST)
+                return
+            if not dest.read_bytes()[:5].startswith(b"%PDF-"):
+                dest.unlink(missing_ok=True)
+                self._send_json({"error": "فایل PDF معتبر نیست."}, status=HTTPStatus.BAD_REQUEST)
+                return
             self._send_json({"ok": True, "pdf_path": str(dest), "filename": clean_name})
+            return
+
+        if not self._check_local_request(write=True):
             return
 
         try:
@@ -1147,7 +1216,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 tags = [t.strip() for t in tags.split(",") if t.strip()]
             cols = payload.get("collections") if isinstance(payload.get("collections"), list) else []
             isbn_val = str(payload.get("isbn") or "").strip()
-            attach_id = str(payload.get("existing_book_id") or "").strip()
+            attach_id = safe_book_id(payload.get("existing_book_id") or "")
 
             # Allow registering a Zotero reference-only book via ISBN without a PDF yet
             if not pdf_raw:
@@ -1182,9 +1251,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self._send_json({"ok": True, "reference_only": True, "book": created})
                 return
 
-            pdf_p = Path(pdf_raw)
-            if not pdf_p.exists():
-                self._send_json({"error": f"فایل PDF پیدا نشد: {pdf_raw}"}, status=HTTPStatus.BAD_REQUEST)
+            pdf_p = Path(pdf_raw).resolve()
+            uploads_root = (db.BOOKS_DIR / "_uploads").resolve()
+            if uploads_root not in pdf_p.parents or not pdf_p.exists():
+                self._send_json({"error": "مسیر PDF باید داخل پوشه آپلودهای برنامه باشد."}, status=HTTPStatus.BAD_REQUEST)
                 return
             job = pdf_ingestor.start_async_ingest(
                 pdf_path=pdf_p,
@@ -1228,7 +1298,14 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self._send_json({"error": "کتاب پیدا نشد"}, status=HTTPStatus.NOT_FOUND)
                 return
             tasks = payload.get("tasks") or []
-            custom_note = str(payload.get("custom_note") or "")
+            if not isinstance(tasks, list):
+                tasks = []
+            tasks = [t for t in tasks if t in {
+                "اصلاح جداول و برش دقیق شکل‌ها",
+                "تمیزکردن متن دوستونی و فرمول‌ها",
+                "ترجمه روان فارسی یک یا چند فصل",
+            }]
+            custom_note = re.sub(r"[\r\n\x00-\x1f]", " ", str(payload.get("custom_note") or ""))[:500]
             rec = db.add_inbox_handoff({
                 "book_id": bid,
                 "book_title": book["title"],
@@ -1635,6 +1712,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
         self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
     def do_DELETE(self) -> None:
+        if not self._check_local_request(write=False):
+            return
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
         if parsed.path == "/api/books":
@@ -1667,7 +1746,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 MEMORY.remove_explained_topic(topic)
                 self._send_json({"ok": True, **MEMORY.public_snapshot(limit=40)})
                 return
-            mid = (qs.get("id") or ["__all__"])[0]
+            mid = (qs.get("id") or [""])[0]
+            if not mid:
+                self._send_json({"error": "memory id required"}, status=HTTPStatus.BAD_REQUEST)
+                return
             MEMORY.delete_memory(mid)
             self._send_json({"ok": True, **MEMORY.public_snapshot(limit=40)})
             return
