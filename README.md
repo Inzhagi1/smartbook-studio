@@ -44,12 +44,13 @@
 ## 🚀 راهنمای نصب و اجرا (قدم‌به‌قدم)
 
 ### ۱. دانلود پروژه
-فایل‌های پروژه را از دکمهٔ **`Code -> Download ZIP`** دانلود کنید (یا با دستور `git clone` بگیرید) و در یک پوشه باز کنید:
+فایلهای پروژه را از دکمهٔ **`Code -> Download ZIP`** دانلود کنید (یا با دستور clone بگیرید) و در یک پوشه باز کنید. **توجه: ریپازیتوری گیتهاب خصوصی است**؛ برای مشاهده یا clone در مرورگر، ابتدا با حساب `Inzhagi1` وارد گیتهاب شوید یا از GitHub CLI با لاگین معتبر استفاده کنید.
 
 <div dir="ltr">
 
 ```powershell
-git clone https://github.com/Inzhagi1/smartbook-studio.git
+gh auth login
+gh repo clone Inzhagi1/smartbook-studio
 cd smartbook-studio
 ```
 
