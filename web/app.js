@@ -2854,7 +2854,9 @@ async function init() {
     }
   };
   let savedTheme = "light";
-  try { savedTheme = localStorage.getItem("smartbook_theme") || "light"; } catch (_) {}
+  try {
+    savedTheme = localStorage.getItem("smartbook_theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  } catch (_) {}
   applyTheme(savedTheme, false);
   if (els.themeToggleBtn) {
     els.themeToggleBtn.onclick = () => {

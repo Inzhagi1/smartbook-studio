@@ -1769,14 +1769,15 @@ def init_mime_types() -> None:
 
 
 def start_server(port: int = DEFAULT_PORT) -> tuple[StudioServer, int]:
+    global SERVER_PORT
     db.init_db()
     init_mime_types()
     try:
         srv = StudioServer(("127.0.0.1", port), StudioHandler)
-        return srv, port
     except OSError:
         srv = StudioServer(("127.0.0.1", 0), StudioHandler)
-        return srv, srv.server_address[1]
+    SERVER_PORT = int(srv.server_address[1])
+    return srv, SERVER_PORT
 
 
 def main() -> None:

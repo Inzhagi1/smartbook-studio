@@ -13,6 +13,13 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
+
+def _fatal(msg: str) -> None:
+    try:
+        ctypes.windll.user32.MessageBoxW(0, str(msg), "SmartBook Studio", 0x10)
+    except Exception:
+        pass
+
 # pythonw.exe on Windows sets sys.stdout and sys.stderr to None; pywebview/HTTPServer need valid streams
 _log_dir = Path(os.environ.get("LOCALAPPDATA", str(BASE_DIR))) / "SmartBookStudio"
 _log_dir.mkdir(parents=True, exist_ok=True)
@@ -23,10 +30,18 @@ if sys.stdout is None or sys.stderr is None:
     if sys.stderr is None:
         sys.stderr = _log_f
 
-import webview
+try:
+    import webview
+except Exception as e:
+    _fatal(f"WebView2 اجرا نشد: {e}")
+    raise SystemExit(1)
 
-import app_server
-import pdf_ingestor
+try:
+    import app_server
+    import pdf_ingestor
+except Exception as e:
+    _fatal(f"بارگذاری سرور محلی ناموفق بود: {e}")
+    raise SystemExit(1)
 
 
 def _set_windows_app_id() -> None:
@@ -125,7 +140,7 @@ def main() -> None:
                         try:
                             if (
                                 args.PermissionKind == CoreWebView2PermissionKind.Microphone
-                                and str(args.Uri).startswith("http://127.0.0.1:")
+                                and str(args.Uri).startswith(f"http://127.0.0.1:{actual_port}/")
                             ):
                                 args.State = CoreWebView2PermissionState.Allow
                                 args.Handled = True
@@ -143,12 +158,15 @@ def main() -> None:
     _MAIN_WINDOW.events.loaded += _allow_mic_on_ready
 
     try:
-        webview.start(
-            gui="edgechromium",
-            private_mode=False,
-            storage_path=str(storage_dir),
-            icon=str(icon_path) if icon_path.exists() else None,
-        )
+        try:
+            webview.start(
+                gui="edgechromium",
+                private_mode=False,
+                storage_path=str(storage_dir),
+                icon=str(icon_path) if icon_path.exists() else None,
+            )
+        except Exception as e:
+            _fatal(f"خطا در اجرای پنجرهٔ برنامه: {e}")
     finally:
         # Finish any in-progress PDF ingestion before shutting down server
         for _ in range(120):

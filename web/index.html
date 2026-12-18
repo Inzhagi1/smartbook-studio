@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SmartBook Studio — Zotero + AI Library</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23b45309'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='26' font-family='sans-serif' font-weight='bold'>SB</text></svg>" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script>try{if(localStorage.getItem("smartbook_theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(_){}</script>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+  <script>try{var t=localStorage.getItem("smartbook_theme");if(t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");}catch(_){}</script>
   <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
@@ -378,10 +378,10 @@
   </div>
 
   <!-- Import PDF Modal -->
-  <div id="importModal" class="modal-backdrop hidden" dir="rtl">
+  <div id="importModal" class="modal-backdrop hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
     <div class="modal-card" style="max-height:90vh;overflow-y:auto;">
       <div class="modal-head">
-        <h3>افزودن کتاب جدید به کتابخانه</h3>
+        <h3 id="importModalTitle">افزودن کتاب جدید به کتابخانه</h3>
         <button id="closeImportModalBtn" class="icon-btn"><span data-ico="x" class="ico-box"></span></button>
       </div>
       <p class="modal-desc">
@@ -435,10 +435,10 @@
   </div>
 
   <!-- Send to Antigravity Modal -->
-  <div id="agyModal" class="modal-backdrop hidden" dir="rtl">
+  <div id="agyModal" class="modal-backdrop hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="agyModalTitle">
     <div class="modal-card" style="width:520px;">
       <div class="modal-head">
-        <h3>بررسی و اصلاح حرفه‌ای با Antigravity</h3>
+        <h3 id="agyModalTitle">بررسی و اصلاح حرفه‌ای با Antigravity</h3>
         <button id="closeAgyModalBtn" class="icon-btn"><span data-ico="x" class="ico-box"></span></button>
       </div>
       <p class="modal-desc">
@@ -467,10 +467,10 @@
   </div>
 
   <!-- Global Memory Modal (when opened from Library Home) -->
-  <div id="globalMemModal" class="modal-backdrop hidden" dir="rtl">
+  <div id="globalMemModal" class="modal-backdrop hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="globalMemTitle">
     <div class="modal-card" style="width:560px; max-height:85vh; display:flex; flex-direction:column;">
       <div class="modal-head">
-        <h3>پروفایل یادگیری مشترک و وضعیت 10 مدل</h3>
+        <h3 id="globalMemTitle">پروفایل یادگیری مشترک و وضعیت 10 مدل</h3>
         <button id="closeGlobalMemBtn" class="icon-btn"><span data-ico="x" class="ico-box"></span></button>
       </div>
       <div id="globalMemContent" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px;"></div>
@@ -478,10 +478,10 @@
   </div>
 
   <!-- Settings Modal -->
-  <div id="settingsModal" class="modal-backdrop hidden" dir="rtl">
+  <div id="settingsModal" class="modal-backdrop hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>تنظیمات اتصال به Gemini API</h3>
+        <h3 id="settingsModalTitle">تنظیمات اتصال به Gemini API</h3>
         <button id="closeModalBtn" class="icon-btn"><span data-ico="x" class="ico-box"></span></button>
       </div>
       <p class="modal-desc">
@@ -502,13 +502,13 @@
   </div>
 
   <!-- Live Voice Chat Modal (Gemini 4 Live WebSocket) -->
-  <div id="liveVoiceModal" class="modal-backdrop hidden" dir="rtl">
+  <div id="liveVoiceModal" class="modal-backdrop hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="liveVoiceTitle">
     <div class="modal-card live-modal-card">
       <div class="modal-head">
         <div style="display:flex;align-items:center;gap:8px;">
           <span class="live-orb-mini" id="liveOrbMini"></span>
           <div>
-            <h3 style="margin:0;">ندای کتاب (Gemini 4 Live)</h3>
+            <h3 id="liveVoiceTitle" style="margin:0;">ندای کتاب (Gemini 4 Live)</h3>
             <div id="liveStatusText" class="live-status-sub">آماده اتصال بلادرنگ و خواندن مستقیم تمام کتاب‌ها</div>
           </div>
         </div>
@@ -573,7 +573,7 @@
   </div>
 
   <!-- Image & Table Zoom Lightbox -->
-  <div id="imgLightbox" class="lightbox-backdrop hidden" dir="rtl">
+  <div id="imgLightbox" class="lightbox-backdrop hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
     <div class="lightbox-toolbar">
       <div class="lightbox-title" id="lightboxTitle">بزرگنمایی تصویر</div>
       <div class="lightbox-controls">

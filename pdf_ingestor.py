@@ -86,6 +86,15 @@ _COMMON_OCR_TYPOS = (
     (re.compile(r"(?<=[\s(=])/-(axis|direction)\b"), r"y′-\1"),
     (re.compile(r"\bspin quantum number\s+/\b"), "spin quantum number I"),
     (re.compile(r"\bmagnetic moment\s+/(?:x|i|JL|A)\b"), "magnetic moment μ"),
+    (re.compile(r"\b(?:jm|JJL|JUL)\b"), "μ"),
+    (re.compile(r"\b7(?=,\s+gyromagnetic)\b"), "γ"),
+    (re.compile(r"\by(?=\s+(?:is|of)\s+the\s+gyromagnetic)\b"), "γ"),
+    (re.compile(r"\bHQ\b"), "H₀"),
+    (re.compile(r"\((?:OQ|WQ)\b"), "ω₀"),
+    (re.compile(r"\bcoj\b"), "ω₁"),
+    (re.compile(r"\bTT(?=\s+pulse\b)"), "π"),
+    (re.compile(r"\b(\d?)7r(?=/[24]\s+pulse\b)"), r"\1π"),
+    (re.compile(r"\bP-diketones\b"), "β-diketones"),
 )
 
 
@@ -97,7 +106,7 @@ def _clean_shared_ocr(s: str) -> str:
         s = pat.sub(rep, s)
     s = re.sub(r"\b([A-Za-z]{1,5})\s+([äöüéèêàáíìîóòôúùûçñ])\s+([a-z]{2,})", r"\1\2\3", s)
     s = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=(?:and|or)\b)", "- ", s)
-    s = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=[A-Za-z0-9])", "-", s)
+    s = re.sub(r"(?<=[A-Za-z])-(?=\s+[a-z])", "", s)
     s = re.sub(r"\s+([,.;:!?])", r"\1", s)
     s = re.sub(r"([(\[‘“])\s+", r"\1", s)
     s = re.sub(r"\s+([)\]’”])", r"\1", s)
@@ -113,7 +122,7 @@ def _clean_text(s: str) -> str:
     s = _clean_shared_ocr(s)
     s = re.sub(r"(\d)\s+°\b", r"\1°", s)
     s = re.sub(r"\bp\s+K\s*a(H?)\b", r"pKa\1", s)
-    s = re.sub(r"\b(1|2|13|15|19|31)\s+(H|C|N|F|P)\s+(NMR|spectrum|shifts?|signals?)\b", r"\1\2 \3", s)
+    s = re.sub(r"\b(1|2|13|15|19|31)\s+(H|C|N|F|P)\s+(NMR|spectrum|spectra|spectroscopy|chemical|shifts?|signals?)\b", r"\1\2 \3", s)
     s = re.sub(r" {2,}", " ", s)
     return s.strip()
 
