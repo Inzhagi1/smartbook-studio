@@ -1,3 +1,5 @@
+let _bookSeq = 0, _chapterSeq = 0, _searchSeq = 0, _askInFlight = false;
+
 const state = {
   view: "library", // "library" | "reader"
   books: [],
@@ -526,6 +528,9 @@ function renderBooksGrid() {
     const card = document.createElement("div");
     card.className = `book-card ${b.id === state.selectedBookId ? "selected" : ""}`;
     card.dataset.bookId = b.id;
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `${b.title || "کتاب"} — نمایش مشخصات`);
     const initials = (b.title || "BK").slice(0, 2).toUpperCase();
     const tagsHtml = (b.tags || []).slice(0, 2).map((t) => `<span class="topic-chip skip minimal-tag" dir="auto">#${escHtml(t)}</span>`).join("");
     card.innerHTML = `
@@ -550,11 +555,17 @@ function renderBooksGrid() {
         <button class="mini-btn card-agy-btn" title="ارسال برای اصلاح حرفه‌ای به Antigravity">Antigravity</button>
       </div>
     `;
-    card.onclick = (e) => {
-      if (e.target.closest("button")) return;
+    const selectCard = () => {
       state.selectedBookId = b.id;
       renderBooksGrid();
       renderInspector();
+    };
+    card.onclick = (e) => { if (!e.target.closest("button")) selectCard(); };
+    card.onkeydown = (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) {
+        e.preventDefault();
+        selectCard();
+      }
     };
     const openOrAttach = () => b.status === "reference_only"
       ? openImportModal(b)
@@ -967,6 +978,7 @@ function showLibraryView() {
   if (els.importBookBtn) els.importBookBtn.classList.remove("hidden");
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
+  els.chatMessages.innerHTML = "";
   els.brandTitle.textContent = "SmartBook Studio";
   els.brandSub.textContent = "Zotero + AI Library";
   els.searchInput.placeholder = "جستجو در کتابخانه";
@@ -1058,14 +1070,17 @@ function renderChapterNav() {
   state.chaptersMeta.forEach((ch) => {
     const opt = document.createElement("option");
     opt.value = ch.id;
-    opt.textContent = ch.num === "Refs" ? "Refs · Problems" : `Ch. ${ch.num}: ${ch.title}`;
+    opt.textContent = ch.num === "Refs" ? "منابع و تمرینها" : `فصل ${ch.num}: ${ch.title}`;
     els.chapterSelect.appendChild(opt);
 
     const pill = document.createElement("div");
     pill.className = `ch-pill ${ch.id === state.activeChapterId ? "active" : ""}`;
     pill.dataset.chId = ch.id;
     pill.innerHTML = `<span class="ch-num-tag">${escHtml(ch.num)}</span><span>${escHtml(ch.title)}</span>`;
+    pill.tabIndex = 0;
+    pill.setAttribute("role", "button");
     pill.onclick = () => loadChapter(ch.id, true);
+    pill.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); loadChapter(ch.id, true); } };
     els.chapterNav.appendChild(pill);
   });
 }
@@ -1076,7 +1091,7 @@ async function loadChapter(chapterId, scrollToTop = true) {
   if (!meta) return;
 
   state.activeChapterId = meta.id;
-  state.activeChapterTitle = meta.num === "Refs" ? meta.title : `Chapter ${meta.num}: ${meta.title}`;
+  state.activeChapterTitle = meta.num === "Refs" ? "منابع و تمرینها" : `فصل ${meta.num}: ${meta.title}`;
   els.chapterSelect.value = meta.id;
   els.brandSub.textContent = `${state.activeChapterTitle} · ${meta.block_count} بلوک`;
   document.querySelectorAll(".ch-pill").forEach((el) => el.classList.toggle("active", el.dataset.chId === meta.id));
@@ -1086,12 +1101,15 @@ async function loadChapter(chapterId, scrollToTop = true) {
   els.nextChBtn.disabled = idx >= state.chaptersMeta.length - 1;
   els.bookContent.innerHTML = `<div class="loading-box">در حال بارگذاری ${escHtml(state.activeChapterTitle)}...</div>`;
 
+  const seq = ++_chapterSeq;
   const [chRes, hlRes] = await Promise.all([
     fetch(_bookAssetUrl(state.activeBook.id, `chapters/${encodeURIComponent(meta.id)}.json`)),
     fetch(`/api/highlights?book_id=${encodeURIComponent(state.activeBook.id)}&chapter_id=${encodeURIComponent(meta.id)}`),
   ]);
+  if (!chRes.ok || !hlRes.ok) throw new Error("خطا در بارگذاری فصل");
   const chData = await chRes.json();
   const hlData = await hlRes.json();
+  if (seq !== _chapterSeq || state.activeChapterId !== meta.id) return;
 
   state.blocks = chData.blocks || [];
   state.highlights = hlData.highlights || [];
@@ -1148,6 +1166,7 @@ function renderActiveChapter() {
     if (consumedCaptions.has(b.id)) continue;
     const el = document.createElement(b.kind === "graphic" || b.kind === "table" ? "figure" : "div");
     el.id = b.id;
+    if (b.kind !== "page_sep" && b.kind !== "graphic" && b.kind !== "table") el.dir = "auto";
     el.dataset.blockId = b.id;
     if (b.book_page !== undefined && b.book_page !== null && b.book_page !== "") {
       el.dataset.bookPage = String(b.book_page);
@@ -1183,7 +1202,7 @@ function renderActiveChapter() {
       } else {
         img.style.width = "min(100%, 560px)";
       }
-      img.alt = `${b.kind === "table" ? "Table" : "Graphic"} on page ${b.book_page}`;
+      img.alt = `${b.kind === "table" ? "جدول" : "شکل"} در صفحه ${b.book_page}`;
       img.title = "برای بزرگنمایی یا ارسال به ندای کتاب کلیک کنید";
 
       const lbTitle = `${b.kind === "table" ? "جدول" : "شکل"} #${figSeq} · صفحه ${b.book_page}`;
@@ -1340,8 +1359,10 @@ function renderActiveChapter() {
       if (b.kind === "h2" || b.kind === "h3") {
         const tocLink = document.createElement("a");
         tocLink.className = `toc-item lvl-${b.kind}`;
+        tocLink.href = `#${b.id}`;
         tocLink.textContent = b.text;
-        tocLink.onclick = () => {
+        tocLink.onclick = (e) => {
+          e.preventDefault();
           scrollInsideContainer(els.readerScroll, el, "start", "smooth");
           document.querySelectorAll(".toc-item.active").forEach((x) => x.classList.remove("active"));
           tocLink.classList.add("active");
@@ -1626,7 +1647,7 @@ async function refreshBookNotesAndHighlights() {
           <button class="mini-btn del-btn">حذف</button>
         </div>
       </div>
-      <div class="note-quote">${escHtml(n.quote)}</div>
+      <div class="note-quote" dir="auto">${escHtml(n.quote)}</div>
       <div><strong>پرسش:</strong> ${escHtml(n.question)}</div>
       <div class="note-ans">${renderMarkdownWithMath(n.answer)}</div>
     `;
@@ -1769,7 +1790,7 @@ function buildUserBubbleContent(displayQ, replyQuoteText, replyTargetMsgId = "")
     qBox.className = "user-reply-quote";
     qBox.title = "کلیک کنید تا به پیام اصلی هوش مصنوعی برگردید";
     const snippet = replyQuoteText.length > 170 ? replyQuoteText.slice(0, 170) + "..." : replyQuoteText;
-    qBox.innerHTML = `<div class="user-reply-quote-lbl"><span>↩️ ریپلای به پاسخ هوش مصنوعی</span><span>↗ مشاهده</span></div><div>${escHtml(snippet)}</div>`;
+    qBox.innerHTML = `<div class="user-reply-quote-lbl"><span>${ICO.reply} ریپلای به پاسخ هوش مصنوعی</span><span>${ICO.arrowLeft} مشاهده</span></div><div dir="auto">${escHtml(snippet)}</div>`;
     qBox.onclick = (e) => {
       e.stopPropagation();
       scrollToReplyTarget(replyTargetMsgId, replyQuoteText, qBox);
@@ -1844,6 +1865,7 @@ async function loadBookChatHistory(bookId, chapterId = "", force = false) {
   try {
     const res = await fetch("/api/memory");
     const data = await res.json();
+    if (!state.activeBook || state.activeBook.id !== bookId || (chapterId && state.activeChapterId !== chapterId)) return;
     if (!force && els.chatMessages.children.length) return;
     state.memorySnap = data;
     const all = Array.isArray(data.memories) ? data.memories : [];
@@ -1878,8 +1900,9 @@ function renderCrossRefs(refs) {
   for (const r of refs.slice(0, 3)) {
     const a = document.createElement("a");
     a.className = "crossref-link";
+    a.href = "#";
     a.textContent = `${r.book_title} · ص ${r.book_page}: ${r.snippet.slice(0, 75)}...`;
-    a.onclick = () => jumpToBlock(r.book_id, r.chapter_id, r.block_id);
+    a.onclick = (e) => { e.preventDefault(); jumpToBlock(r.book_id, r.chapter_id, r.block_id); };
     els.crossRefBox.appendChild(a);
   }
 }
@@ -1897,13 +1920,13 @@ async function setActiveContext(ctx, opts = {}) {
 
   let html = `<div class="quote-meta">${escHtml(ctx.chapterTitle)} · صفحه ${escHtml(ctx.bookPage)} · ${escHtml(ctx.section)}</div>`;
   if (ctx.imagePath) {
-    html += `<img class="quote-img" src="/books/${encodeURIComponent(ctx.bookId)}/${escHtml(ctx.imagePath)}" alt="Scheme preview" />`;
+    html += `<img class="quote-img" dir="auto" src="/books/${encodeURIComponent(ctx.bookId)}/${escHtml(ctx.imagePath)}" alt="پیشنمایش تصویر" />`;
     if (ctx.awaitingQuestion) {
       html += `<div class="attach-ready-note">تصویر به چت پیوست شد — پرسش خود را بنویسید</div>`;
     }
   }
   if (ctx.selectedText) {
-    html += `<div class="quote-chip">${escHtml(ctx.selectedText)}</div>`;
+    html += `<div class="quote-chip" dir="auto">${escHtml(ctx.selectedText)}</div>`;
   }
   els.contextPreview.innerHTML = html;
   const qImg = els.contextPreview.querySelector(".quote-img");
@@ -1942,8 +1965,9 @@ function switchTab(tab) {
   if (tab === "notes") refreshBookNotesAndHighlights();
 }
 
-async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null }) {
-  const ctx = state.activeSelection || {
+async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null, ctxOverride = null, replyTargetOverride = null }) {
+  if (_askInFlight) return;
+  const ctx = ctxOverride || state.activeSelection || {
     bookId: state.activeBook ? state.activeBook.id : "",
     bookTitle: state.activeBook ? state.activeBook.title : "",
     chapterId: state.activeChapterId,
@@ -1958,7 +1982,7 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
   if (!state.activeSelection && !state.replyQuote && !replyQuoteOverride) return;
 
   const activeReplyQuote = replyQuoteOverride !== null ? replyQuoteOverride : state.replyQuote;
-  const activeReplyTargetId = replyQuoteOverride === null ? state.replyTargetMsgId : "";
+  const activeReplyTargetId = replyTargetOverride !== null && replyTargetOverride !== undefined ? replyTargetOverride : (replyQuoteOverride === null ? state.replyTargetMsgId : "");
   if (replyQuoteOverride === null && state.replyQuote) clearReplyQuote();
 
   const modeLabels = {
@@ -1988,6 +2012,7 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
     }
   }, 8500);
   els.sendBtn.disabled = true;
+  _askInFlight = true;
 
   try {
     const res = await fetch("/api/ask", {
@@ -2070,7 +2095,7 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
           block_id: ctx.blockId,
           book_page: ctx.bookPage,
           section: ctx.section,
-          quote: ctx.selectedText || "[Figure / Scheme]",
+          quote: ctx.selectedText || "[شکل / طرحواره]",
           question: displayQ,
           answer,
         }),
@@ -2102,17 +2127,18 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
         ? "ارتباط مرورگر با سرور محلی قطع شد؛ دکمه تلاش مجدد را بزنید."
         : "خطا در دریافت پاسخ:";
     loadingBubble.innerHTML = `
-      <div style="color:#b91c1c; font-weight:600;">${headline}</div>
+      <div style="color:var(--danger); font-weight:600;">${headline}</div>
       <div class="err-detail">${escHtml(err.message)}</div>
       <div class="msg-actions"><button class="mini-btn retry-btn">${ICO.refresh} تلاش مجدد</button></div>
     `;
     loadingBubble.querySelector(".retry-btn").onclick = () => {
       userBubble.remove();
       loadingBubble.remove();
-      askGemini({ mode, customQuestion, replyQuoteOverride: activeReplyQuote });
+      askGemini({ mode, customQuestion, replyQuoteOverride: activeReplyQuote, ctxOverride: ctx, replyTargetOverride: activeReplyTargetId });
     };
   } finally {
     clearTimeout(slowHintTimer);
+    _askInFlight = false;
     els.sendBtn.disabled = false;
     els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
   }
@@ -2258,11 +2284,15 @@ async function runGlobalSearch(query) {
     els.searchDropdown.classList.add("hidden");
     return;
   }
-  const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${state.searchMode}`);
-  const data = await res.json();
-  const hits = data.results || [];
-  const memHits = data.memory_hits || [];
-  els.searchCount.textContent = `${hits.length + memHits.length} hits`;
+  const seq = ++_searchSeq;
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${state.searchMode}`);
+    if (!res.ok) throw new Error("search failed");
+    const data = await res.json();
+    if (seq !== _searchSeq) return;
+    const hits = data.results || [];
+    const memHits = data.memory_hits || [];
+    els.searchCount.textContent = `${hits.length + memHits.length} نتیجه`;
 
   if (!hits.length && !memHits.length) {
     els.searchDropdown.innerHTML = `<div class="search-hit-item">نتیجه‌ای در کتابخانه یافت نشد.</div>`;
@@ -2275,11 +2305,12 @@ async function runGlobalSearch(query) {
   const re = new RegExp(`(${safeQ})`, "ig");
 
   for (const m of memHits) {
-    const item = document.createElement("div");
+    const item = document.createElement("button");
+    item.type = "button";
     item.className = "search-hit-item";
     item.innerHTML = `
       <div class="search-hit-meta">حافظه (${Math.round((m.relevance || 0) * 100)}%) · ${escHtml(m.book_title)} · ص ${escHtml(m.book_page)}</div>
-      <div class="search-hit-snip">${escHtml(m.question)} — ${escHtml((m.answer || "").slice(0, 120))}...</div>
+      <div class="search-hit-snip" dir="auto">${escHtml(m.question)} — ${escHtml((m.answer || "").slice(0, 120))}...</div>
     `;
     item.onclick = () => {
       els.searchDropdown.classList.add("hidden");
@@ -2289,12 +2320,15 @@ async function runGlobalSearch(query) {
   }
 
   for (const h of hits) {
-    const item = document.createElement("div");
+    const item = document.createElement("button");
+    item.type = "button";
     item.className = "search-hit-item";
+    const safeQ = escHtml(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(${safeQ})`, "ig");
     const highlighted = escHtml(h.snippet).replace(re, "<mark>$1</mark>");
     item.innerHTML = `
       <div class="search-hit-meta">${escHtml(h.book_title)} · فصل ${escHtml(h.chapter_num)} · ص ${escHtml(h.book_page)}</div>
-      <div class="search-hit-snip">${highlighted}</div>
+      <div class="search-hit-snip" dir="auto">${highlighted}</div>
     `;
     item.onclick = () => {
       els.searchDropdown.classList.add("hidden");
@@ -2302,7 +2336,10 @@ async function runGlobalSearch(query) {
     };
     els.searchDropdown.appendChild(item);
   }
-  els.searchDropdown.classList.remove("hidden");
+    els.searchDropdown.classList.remove("hidden");
+  } catch (_) {
+    if (seq === _searchSeq) els.searchCount.textContent = "خطا در جستجو";
+  }
 }
 
 function handleTextSelection() {
@@ -2438,9 +2475,9 @@ async function init() {
     const liveSrc = new EventSource("/api/live-session");
     window.addEventListener("beforeunload", () => liveSrc.close());
   } catch (_) {}
-  await refreshStatus();
-  await loadLibrary();
-  await loadMemorySnapshot();
+  try { await refreshStatus(); } catch (_) {}
+  try { await loadLibrary(); } catch (_) {}
+  try { await loadMemorySnapshot(); } catch (_) {}
 
   // Initialize AI drawer & zoom controllers BEFORE restoring open book so maxWidth matches exact saved layout
   window.setAiDrawerOpen = (open, persist = true) => {
@@ -2534,6 +2571,7 @@ async function init() {
     els.moreMenuBtn.onclick = (e) => {
       e.stopPropagation();
       els.moreMenuPopover.classList.toggle("hidden");
+      els.moreMenuBtn.setAttribute("aria-expanded", String(!els.moreMenuPopover.classList.contains("hidden")));
     };
     document.addEventListener("click", (e) => {
       if (els.moreMenuWrap && !els.moreMenuWrap.contains(e.target)) {
@@ -2837,6 +2875,13 @@ async function init() {
     state.searchTimer = setTimeout(() => runGlobalSearch(els.searchInput.value), 220);
   });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (els.moreMenuPopover) { els.moreMenuPopover.classList.add("hidden"); els.moreMenuBtn.setAttribute("aria-expanded", "false"); }
+      document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => {
+        if (m.id === "imgLightbox") closeImageLightbox?.(); else m.classList.add("hidden");
+      });
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       els.searchInput.focus();
@@ -3569,14 +3614,18 @@ async function _handleLiveToolCalls(functionCalls, ctx) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               book_id: ctx.book_id,
+              book_title: ctx.book_title || "",
               chapter_id: ctx.chapter_id || "ch01",
+              chapter_title: ctx.chapter_title || "",
               book_page: String(ctx.book_page || ""),
-              title: "یادداشت از گفتگوی صوتی",
-              content: txt,
+              section: ctx.section || "",
+              quote: "[Live Voice]",
+              question: "یادداشت صوتی",
+              answer: txt,
             }),
           });
           _appendLiveItem("tool", `یادداشت ذخیره شد: ${txt.slice(0, 50)}...`);
-          if (state.view === "reader") loadHighlightsAndNotes();
+          if (state.view === "reader") await refreshBookNotesAndHighlights();
           responses.push({ id: fc.id, name: fc.name, response: { saved: true } });
         } catch (err) {
           responses.push({ id: fc.id, name: fc.name, response: { saved: false, error: String(err) } });

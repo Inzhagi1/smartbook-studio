@@ -169,7 +169,7 @@
       <div id="inspectorBody" class="inspector-body hidden">
         <div class="insp-header">
           <span id="inspStatusBadge" class="status-pill">آماده</span>
-          <button id="inspStarBtn" class="icon-btn" title="نشان‌گذاری"><span data-ico="star" class="ico-box"></span></button>
+          <button id="inspStarBtn" class="icon-btn" aria-label="نشانگذاری" aria-pressed="false" title="نشان‌گذاری"><span data-ico="star" class="ico-box"></span></button>
         </div>
         <div class="insp-actions-top">
           <button id="inspOpenBtn" class="primary-btn" style="flex:1">باز کردن برای مطالعه</button>
@@ -308,7 +308,7 @@
             <button id="clearReplyBtn" type="button" class="reply-banner-close" title="لغو ریپلای"><span data-ico="x" class="ico-box"></span></button>
           </div>
           <div class="composer-box">
-            <textarea id="questionInput" rows="2" placeholder="سؤالتان درباره متن انتخاب‌شده را بنویسید..."></textarea>
+            <textarea id="questionInput" rows="2" aria-label="پرسش از هوش مصنوعی" placeholder="سؤالتان درباره متن انتخاب‌شده را بنویسید..."></textarea>
             <div class="ask-actions">
               <span class="ask-tip">Enter ارسال · Shift+Enter خط جدید</span>
               <button id="sendBtn" type="submit" class="primary-btn"><span data-ico="send" class="ico-box"></span> ارسال</button>
@@ -566,7 +566,7 @@
       </div>
 
       <form id="liveTextForm" class="live-text-row hidden">
-        <input id="liveTextInput" type="text" class="text-input" dir="auto" placeholder="می‌توانید وسط مکالمه صوتی متن یا فرمول هم بفرستید..." />
+        <input id="liveTextInput" type="text" class="text-input" aria-label="ارسال متن در مکالمه صوتی" dir="auto" placeholder="می‌توانید وسط مکالمه صوتی متن یا فرمول هم بفرستید..." />
         <button type="submit" class="pill-btn">ارسال</button>
       </form>
     </div>
@@ -577,9 +577,9 @@
     <div class="lightbox-toolbar">
       <div class="lightbox-title" id="lightboxTitle">بزرگنمایی تصویر</div>
       <div class="lightbox-controls">
-        <button id="lbZoomOutBtn" type="button" class="lb-btn" title="کوچک‌نمایی (-)"><span data-ico="zoomOut" class="ico-box"></span></button>
+        <button id="lbZoomOutBtn" type="button" class="lb-btn" aria-label="کوچکنمایی" title="کوچک‌نمایی (-)"><span data-ico="zoomOut" class="ico-box"></span></button>
         <span id="lbZoomPct" class="lb-pct" dir="ltr">100%</span>
-        <button id="lbZoomInBtn" type="button" class="lb-btn" title="بزرگ‌نمایی (+)"><span data-ico="zoomIn" class="ico-box"></span></button>
+        <button id="lbZoomInBtn" type="button" class="lb-btn" aria-label="بزرگنمایی" title="بزرگ‌نمایی (+)"><span data-ico="zoomIn" class="ico-box"></span></button>
         <button id="lbFitBtn" type="button" class="lb-btn" title="تناسب با پنجره (0)"><span data-ico="fit" class="ico-box"></span> تناسب</button>
         <button id="lbActualBtn" type="button" class="lb-btn" title="بزرگ‌نمایی 2 برابر">2x</button>
         <button id="lbAttachChatBtn" type="button" class="lb-btn lb-attach hidden">ارسال به چت</button>
