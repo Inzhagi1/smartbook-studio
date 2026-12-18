@@ -244,13 +244,53 @@ function escHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+const _svg = (d) => `<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO = {
+  arrowRight: _svg('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+  arrowLeft: _svg('<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>'),
+  chevronRight: _svg('<path d="m9 18 6-6-6-6"/>'),
+  chevronLeft: _svg('<path d="m15 18-6-6 6-6"/>'),
+  search: _svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  menu: _svg('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>'),
+  list: _svg('<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>'),
+  x: _svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  star: _svg('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>'),
+  starFilled: '<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>',
+  clock: _svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  bookOpen: _svg('<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>'),
+  paperclip: _svg('<path d="m21 11.5-8.8 8.8a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.8 8.8a1.8 1.8 0 0 1-2.6-2.6l8.1-8.1"/>'),
+  copy: _svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+  refresh: _svg('<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+  bookmark: _svg('<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'),
+  image: _svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-4.5-4.5L6 21"/>'),
+  mic: _svg('<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/>'),
+  stop: _svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
+  eye: _svg('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>'),
+  eyeOff: _svg('<path d="M2 2l20 20"/><path d="M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.1 3.8"/><path d="M6.2 7.4A16 16 0 0 0 2 12s3.5 6 10 6a9.6 9.6 0 0 0 4.1-.9"/><path d="M9.9 9.9a2.5 2.5 0 0 0 4.2 3.1"/>'),
+  reply: _svg('<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>').replace('class="ico"', 'class="ico icon-directional"'),
+  send: _svg('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>').replace('class="ico"', 'class="ico icon-directional"'),
+  moon: _svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  sun: _svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>'),
+  library: _svg('<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/><path d="M9 7h6"/><path d="M9 11h6"/>'),
+  zoomIn: _svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/>'),
+  zoomOut: _svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/>'),
+  fit: _svg('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+  check: _svg('<path d="M20 6 9 17l-5-5"/>'),
+};
+function hydrateStaticIcons() {
+  document.querySelectorAll('[data-ico]').forEach((el) => {
+    const key = el.dataset.ico;
+    el.innerHTML = ICO[key] || '';
+  });
+}
+
 function statusLabel(st) {
-  if (st === "agy_refined") return "✨ تاییدشده Antigravity";
-  if (st === "needs_agy") return "🟡 در صف Antigravity";
-  if (st === "reference_only") return "🔖 مرجع بدون PDF";
-  if (st === "processing") return "⏳ در حال پردازش...";
-  if (st === "error") return "⚠️ خطا";
-  return "✅ آماده مطالعه";
+  if (st === "agy_refined") return "تاییدشده";
+  if (st === "needs_agy") return "در صف";
+  if (st === "reference_only") return "بدون PDF";
+  if (st === "processing") return "در حال پردازش";
+  if (st === "error") return "خطا";
+  return "آماده مطالعه";
 }
 
 function setPickedPdf(file) {
@@ -261,7 +301,7 @@ function setPickedPdf(file) {
     return;
   }
   const mb = (file.size / (1024 * 1024)).toFixed(1);
-  els.importFileBadge.textContent = `📄 فایل انتخاب‌شده: ${file.name} (${mb} MB)`;
+  els.importFileBadge.textContent = `فایل انتخاب‌شده: ${file.name} (${mb} MB)`;
   els.importFileBadge.classList.remove("hidden");
   els.importPdfPath.value = file.name;
   if (!els.importTitle.value.trim()) {
@@ -283,7 +323,7 @@ function openImportModal(prefillBook = null) {
   els.importCategory.value = prefillBook?.category || "";
   els.importTags.value = (prefillBook?.tags || []).join(", ");
   els.importMsg.textContent = "";
-  els.startImportBtn.textContent = prefillBook ? "📎 اتصال PDF و پردازش کتاب" : "افزودن کتاب به کتابخانه";
+  els.startImportBtn.textContent = prefillBook ? "اتصال PDF و پردازش کتاب" : "افزودن کتاب به کتابخانه";
   els.importModal.classList.remove("hidden");
 }
 
@@ -412,7 +452,7 @@ function populateCollectionSelects() {
   for (const c of state.collections) {
     const opt = document.createElement("option");
     opt.value = c.id;
-    opt.textContent = `${c.icon} ${c.name}`;
+    opt.textContent = c.name;
     els.importCollection.appendChild(opt);
   }
 }
@@ -444,7 +484,7 @@ function renderLibrarySidebar() {
   for (const c of state.collections) {
     const btn = document.createElement("button");
     btn.className = `lib-filter-btn ${state.activeFilter === "col:" + c.id ? "active" : ""}`;
-    btn.innerHTML = `<span>${escHtml(c.icon)} ${escHtml(c.name)}</span><span class="lib-count">${c.book_count || 0}</span>`;
+    btn.innerHTML = `<span>${escHtml(c.name)}</span><span class="lib-count">${c.book_count || 0}</span>`;
     btn.onclick = () => {
       state.activeFilter = "col:" + c.id;
       renderLibrarySidebar();
@@ -478,7 +518,7 @@ function renderBooksGrid() {
   const list = getFilteredBooks();
   els.booksGrid.innerHTML = "";
   if (!list.length) {
-    els.booksGrid.innerHTML = `<div class="empty-hero" style="grid-column:1/-1; padding:48px;"><div class="empty-hero-icon">📚</div><div class="empty-hero-title">کتابی در این بخش وجود ندارد</div><div class="empty-hint">با دکمه «+ افزودن کتاب» یک فایل PDF انتخاب کنید.</div></div>`;
+    els.booksGrid.innerHTML = `<div class="empty-hero" style="grid-column:1/-1; padding:48px;"><div class="empty-hero-icon">${ICO.library}</div><div class="empty-hero-title">کتابی در این بخش وجود ندارد</div><div class="empty-hint">با دکمه «افزودن کتاب» یک فایل PDF انتخاب کنید</div></div>`;
     return;
   }
 
@@ -490,24 +530,24 @@ function renderBooksGrid() {
     const tagsHtml = (b.tags || []).slice(0, 2).map((t) => `<span class="topic-chip skip minimal-tag" dir="auto">#${escHtml(t)}</span>`).join("");
     card.innerHTML = `
       <div class="book-card-top">
-        <div class="book-spine" style="background:${escHtml(b.cover_color || "#2563eb")}">${escHtml(initials)}</div>
+        <div class="book-spine">${escHtml(initials)}</div>
         <div class="book-card-info">
           <div class="book-card-title">${escHtml(b.title)}</div>
           <div class="book-card-authors">${escHtml(b.authors || "نامشخص")} ${b.year ? `· ${escHtml(b.year)}` : ""}</div>
         </div>
-        <span style="font-size:15px;">${Number(b.starred) ? "⭐" : ""}</span>
+        ${Number(b.starred) ? `<span class="card-star">${ICO.starFilled}</span>` : ""}
       </div>
       <div class="book-card-meta">
         <span class="status-pill ${escHtml(b.status)}">${statusLabel(b.status)}</span>
         <span>${b.total_chapters} فصل</span>
         <span>${b.total_pages} صفحه</span>
         <span>${b.total_graphics} شکل</span>
-        <span>⏱️ ${escHtml(formatStudyDuration(getEffectiveStudySeconds(b)))}</span>
+        <span class="meta-time">${ICO.clock} ${escHtml(formatStudyDuration(getEffectiveStudySeconds(b)))}</span>
       </div>
       ${tagsHtml ? `<div class="chip-row">${tagsHtml}</div>` : ""}
       <div class="book-card-actions">
-        <button class="primary-btn card-open-btn" style="flex:1">${b.status === "reference_only" ? "📎 اتصال PDF" : "📖 مطالعه"}</button>
-        <button class="mini-btn card-agy-btn" title="ارسال برای اصلاح حرفه‌ای به Antigravity">✨ Antigravity</button>
+        <button class="primary-btn card-open-btn" style="flex:1">${b.status === "reference_only" ? `${ICO.paperclip} اتصال PDF` : `${ICO.bookOpen} مطالعه`}</button>
+        <button class="mini-btn card-agy-btn" title="ارسال برای اصلاح حرفه‌ای به Antigravity">Antigravity</button>
       </div>
     `;
     card.onclick = (e) => {
@@ -537,8 +577,9 @@ function renderInspector() {
   els.inspectorBody.classList.remove("hidden");
   els.inspStatusBadge.className = `status-pill ${b.status}`;
   els.inspStatusBadge.textContent = statusLabel(b.status);
-  els.inspStarBtn.textContent = Number(b.starred) ? "⭐" : "☆";
-  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول · ⏱️ مطالعه: ${formatStudyDuration(getEffectiveStudySeconds(b))}`;
+  els.inspStarBtn.innerHTML = Number(b.starred) ? ICO.starFilled : ICO.star;
+  els.inspStarBtn.classList.toggle("is-starred", Boolean(Number(b.starred)));
+  els.inspStats.textContent = `${b.total_chapters} فصل · ${b.total_pages} صفحه · ${b.total_blocks} بلوک متنی · ${b.total_graphics} تصویر/جدول · مطالعه: ${formatStudyDuration(getEffectiveStudySeconds(b))}`;
   els.inspIsbn.value = b.isbn || "";
   els.inspIsbnMsg.textContent = "";
   els.inspTitle.value = b.title || "";
@@ -549,14 +590,14 @@ function renderInspector() {
   els.inspTags.value = (b.tags || []).join(", ");
   els.inspBibtex.textContent = b.bibtex || "";
   els.inspSavedMsg.textContent = "";
-  els.inspOpenBtn.textContent = b.status === "reference_only" ? "📎 اتصال فایل PDF" : "📖 باز کردن کتاب";
+  els.inspOpenBtn.innerHTML = b.status === "reference_only" ? `${ICO.paperclip} اتصال فایل PDF` : `${ICO.bookOpen} باز کردن کتاب`;
 
   els.inspColChecks.innerHTML = "";
   for (const c of state.collections) {
     const lbl = document.createElement("label");
     lbl.className = "col-check-chip";
     const checked = (b.collections || []).includes(c.id) ? "checked" : "";
-    lbl.innerHTML = `<input type="checkbox" value="${escHtml(c.id)}" ${checked} /> ${escHtml(c.icon)} ${escHtml(c.name)}`;
+    lbl.innerHTML = `<input type="checkbox" value="${escHtml(c.id)}" ${checked} /> ${escHtml(c.name)}`;
     els.inspColChecks.appendChild(lbl);
   }
 }
@@ -863,7 +904,7 @@ function renderStudyTimeBadge() {
   els.studyTimeBadge.classList.remove("hidden");
   els.studyTimeBadge.classList.toggle("active", active);
   els.studyTimeBadge.title = `مدت مطالعهٔ ثبت‌شدهٔ این کتاب: ${formatStudyHms(sec)} (ثبت خودکار هنگام مطالعه یا ندای کتاب)`;
-  els.studyTimeBadge.innerHTML = `<span class="study-dot"></span><span>⏱️ ${escHtml(formatStudyDuration(sec))}</span>`;
+  els.studyTimeBadge.innerHTML = `<span class="study-dot"></span><span>${escHtml(formatStudyDuration(sec))}</span>`;
 }
 
 async function flushStudyTime(bookId = "", keepalive = false) {
@@ -927,8 +968,8 @@ function showLibraryView() {
   if (els.menuAddBookBtn) els.menuAddBookBtn.classList.add("hidden");
   els.agyTopBtn.classList.add("hidden");
   els.brandTitle.textContent = "SmartBook Studio";
-  els.brandSub.textContent = "Zotero + AI Library · v1.12.10";
-  els.searchInput.placeholder = "Search all books, formulas, or page #...";
+  els.brandSub.textContent = "Zotero + AI Library";
+  els.searchInput.placeholder = "جستجو در کتابخانه";
   loadLibrary();
   loadMemorySnapshot();
 }
@@ -1037,13 +1078,13 @@ async function loadChapter(chapterId, scrollToTop = true) {
   state.activeChapterId = meta.id;
   state.activeChapterTitle = meta.num === "Refs" ? meta.title : `Chapter ${meta.num}: ${meta.title}`;
   els.chapterSelect.value = meta.id;
-  els.brandSub.textContent = `${state.activeChapterTitle} · ${meta.block_count} blocks`;
+  els.brandSub.textContent = `${state.activeChapterTitle} · ${meta.block_count} بلوک`;
   document.querySelectorAll(".ch-pill").forEach((el) => el.classList.toggle("active", el.dataset.chId === meta.id));
 
   const idx = state.chaptersMeta.findIndex((c) => c.id === meta.id);
   els.prevChBtn.disabled = idx <= 0;
   els.nextChBtn.disabled = idx >= state.chaptersMeta.length - 1;
-  els.bookContent.innerHTML = `<div class="loading-box">Loading ${escHtml(state.activeChapterTitle)}...</div>`;
+  els.bookContent.innerHTML = `<div class="loading-box">در حال بارگذاری ${escHtml(state.activeChapterTitle)}...</div>`;
 
   const [chRes, hlRes] = await Promise.all([
     fetch(_bookAssetUrl(state.activeBook.id, `chapters/${encodeURIComponent(meta.id)}.json`)),
@@ -1220,24 +1261,24 @@ function renderActiveChapter() {
 
       const zoomBtn = document.createElement("button");
       zoomBtn.className = "graphic-zoom-btn";
-      zoomBtn.textContent = "🔍 بزرگنمایی";
+      zoomBtn.innerHTML = `${ICO.search} بزرگ‌نمایی`;
       zoomBtn.onclick = () => openImageLightbox(img.src, lbTitle, triggerAskFigure, triggerVoiceFigure, triggerAttachFigure);
 
       const attachBtn = document.createElement("button");
       attachBtn.className = "graphic-attach-btn";
-      attachBtn.textContent = "📎 پرسش از این تصویر";
+      attachBtn.innerHTML = `${ICO.paperclip} پرسش از این تصویر`;
       attachBtn.onclick = triggerAttachFigure;
 
       const btn = document.createElement("button");
       btn.className = "graphic-ask-btn";
-      btn.textContent = b.kind === "table"
-        ? "✨ تحلیل کامل جدول"
-        : "✨ تحلیل کامل شکل";
+      btn.innerHTML = b.kind === "table"
+        ? `${ICO.image} تحلیل کامل جدول`
+        : `${ICO.image} تحلیل کامل شکل`;
       btn.onclick = triggerAskFigure;
 
       const voiceBtn = document.createElement("button");
       voiceBtn.className = "graphic-voice-btn";
-      voiceBtn.textContent = "🎙️ ندای کتاب";
+      voiceBtn.innerHTML = `${ICO.mic} ندای کتاب`;
       voiceBtn.onclick = triggerVoiceFigure;
 
       actRow.appendChild(zoomBtn);
@@ -1553,9 +1594,9 @@ async function refreshBookNotesAndHighlights() {
 
   els.highlightsList.innerHTML = allHighlights.length
     ? allHighlights.map((h) => `
-        <div class="note-card" style="border-right:4px solid ${h.color === 'green' ? '#4ade80' : h.color === 'blue' ? '#60a5fa' : h.color === 'pink' ? '#f472b6' : '#facc15'};">
+        <div class="note-card" style="border-inline-start:3px solid ${h.color === 'green' ? '#4cc38a' : h.color === 'blue' ? '#60a5fa' : h.color === 'pink' ? '#f472b6' : '#e0a458'};">
           <div class="note-head">
-            <span>🖍️ ${escHtml(h.chapter_title)} · ص ${escHtml(h.book_page)}</span>
+            <span>${escHtml(h.chapter_title)} · ص ${escHtml(h.book_page)}</span>
             <div>
               <button class="mini-btn hl-jump" data-ch="${escHtml(h.chapter_id)}" data-blk="${escHtml(h.block_id)}">پرش</button>
               <button class="mini-btn hl-del" data-id="${escHtml(h.id)}">حذف</button>
@@ -1579,7 +1620,7 @@ async function refreshBookNotesAndHighlights() {
     card.className = "note-card";
     card.innerHTML = `
       <div class="note-head">
-        <span>📌 ${escHtml(n.chapter_title)} · ص ${escHtml(n.book_page)}</span>
+        <span>${escHtml(n.chapter_title)} · ص ${escHtml(n.book_page)}</span>
         <div>
           <button class="mini-btn jump-btn">پرش</button>
           <button class="mini-btn del-btn">حذف</button>
@@ -1746,7 +1787,7 @@ function appendRestoredMessages(historyItems, dividerLabel = "") {
   if (els.chatHistoryBar) els.chatHistoryBar.classList.remove("hidden");
   const div = document.createElement("div");
   div.className = "memory-divider";
-  div.textContent = dividerLabel || `🧠 ${historyItems.length} گفتگوی قبلی بازیابی شد`;
+  div.textContent = dividerLabel || `${historyItems.length} گفتگوی قبلی بازیابی شد`;
   els.chatMessages.appendChild(div);
 
   for (const h of historyItems) {
@@ -1761,7 +1802,7 @@ function appendRestoredMessages(historyItems, dividerLabel = "") {
     aBubble.className = `msg-bubble msg-ai ${state.lang === "en" ? "ltr-ans" : ""}`;
     aBubble.dataset.msgId = aMsgId;
     aBubble.innerHTML =
-      `<div class="ai-meta-bar" dir="rtl"><span class="meta-pill">🤖 ${escHtml(h.model || "Gemini")}</span><span>${escHtml(h.date || "")}</span></div>` +
+      `<div class="ai-meta-bar" dir="rtl"><span class="meta-pill">${escHtml(h.model || "Gemini")}</span><span>${escHtml(h.date || "")}</span></div>` +
       `<div class="ai-ans-body">${renderMarkdownWithMath(h.answer || "")}</div>`;
     applyKatex(aBubble.querySelector(".ai-ans-body"));
 
@@ -1770,24 +1811,24 @@ function appendRestoredMessages(historyItems, dividerLabel = "") {
     rActions.dir = "rtl";
     const rReply = document.createElement("button");
     rReply.className = "mini-btn";
-    rReply.textContent = "↩️ ریپلای";
+    rReply.innerHTML = `${ICO.reply} ریپلای`;
     rReply.onclick = () => setReplyQuote(h.answer || "", aMsgId);
     rActions.appendChild(rReply);
 
     const rCopy = document.createElement("button");
     rCopy.className = "mini-btn";
-    rCopy.textContent = "📋 کپی";
+    rCopy.innerHTML = `${ICO.copy} کپی`;
     rCopy.onclick = () => {
       navigator.clipboard.writeText(h.answer || "");
-      rCopy.textContent = "✓ کپی شد";
-      setTimeout(() => { rCopy.textContent = "📋 کپی"; }, 1200);
+      rCopy.textContent = "کپی شد";
+      setTimeout(() => { rCopy.innerHTML = `${ICO.copy} کپی`; }, 1200);
     };
     rActions.appendChild(rCopy);
 
     if (h.block_id) {
       const rJump = document.createElement("button");
       rJump.className = "mini-btn";
-      rJump.textContent = "↗ نمایش در متن";
+      rJump.textContent = "نمایش در متن";
       rJump.onclick = () => jumpToBlock(h.book_id || state.activeBook?.id, h.chapter_id || state.activeChapterId, h.block_id);
       rActions.appendChild(rJump);
     }
@@ -1820,8 +1861,8 @@ async function loadBookChatHistory(bookId, chapterId = "", force = false) {
       return;
     }
     const label = chItems.length
-      ? `📜 ${list.length} چت قبلی در این فصل (مرتبط و ماندگار)`
-      : `📜 ${list.length} چت قبلی در این کتاب`;
+      ? `${list.length} چت قبلی در این فصل`
+      : `${list.length} چت قبلی در این کتاب`;
     appendRestoredMessages(list, label);
   } catch (_) {}
 }
@@ -1833,11 +1874,11 @@ function renderCrossRefs(refs) {
     return;
   }
   els.crossRefBox.classList.remove("hidden");
-  els.crossRefBox.innerHTML = `<div><strong>🔗 مرتبط در سایر کتاب‌های کتابخانه شما:</strong></div>`;
+  els.crossRefBox.innerHTML = `<div><strong>مرتبط در سایر کتاب‌ها:</strong></div>`;
   for (const r of refs.slice(0, 3)) {
     const a = document.createElement("a");
     a.className = "crossref-link";
-    a.textContent = `↗ ${r.book_title} · ص ${r.book_page}: ${r.snippet.slice(0, 75)}...`;
+    a.textContent = `${r.book_title} · ص ${r.book_page}: ${r.snippet.slice(0, 75)}...`;
     a.onclick = () => jumpToBlock(r.book_id, r.chapter_id, r.block_id);
     els.crossRefBox.appendChild(a);
   }
@@ -1858,7 +1899,7 @@ async function setActiveContext(ctx, opts = {}) {
   if (ctx.imagePath) {
     html += `<img class="quote-img" src="/books/${encodeURIComponent(ctx.bookId)}/${escHtml(ctx.imagePath)}" alt="Scheme preview" />`;
     if (ctx.awaitingQuestion) {
-      html += `<div class="attach-ready-note">📎 تصویر به چت پیوست شد — سؤال جزئی خودتان را پایین بنویسید</div>`;
+      html += `<div class="attach-ready-note">تصویر به چت پیوست شد — پرسش خود را بنویسید</div>`;
     }
   }
   if (ctx.selectedText) {
@@ -1921,10 +1962,10 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
   if (replyQuoteOverride === null && state.replyQuote) clearReplyQuote();
 
   const modeLabels = {
-    explain: "💡 توضیح ساده بده",
-    mechanism: "⚗️ مکانیسم و چرایی شیمیایی رو توضیح بده",
-    translate: "🇮🇷 ترجمه دقیق فارسی",
-    figure: "🖼️ تحلیل شکل / جدول",
+    explain: "توضیح ساده بده",
+    mechanism: "مکانیسم و چرایی شیمیایی را توضیح بده",
+    translate: "ترجمه دقیق فارسی",
+    figure: "تحلیل شکل یا جدول",
   };
   const displayQ = customQuestion || modeLabels[mode] || "سؤال";
 
@@ -1982,23 +2023,23 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
     if (Array.isArray(data.cross_refs) && data.cross_refs.length) renderCrossRefs(data.cross_refs);
 
     loadingBubble.className = `msg-bubble msg-ai ${state.lang === "en" ? "ltr-ans" : ""}`;
-    const metaParts = [`<span class="meta-pill">🤖 ${escHtml(data.model || state.model)}</span>`];
+    const metaParts = [`<span class="meta-pill">${escHtml(data.model || state.model)}</span>`];
     if (data.task_label) {
       const clsTip = data.classifier === "gemini-decision-1" ? " (Decision 1)" : "";
-      metaParts.push(`<span class="meta-pill">🧭 ${escHtml(data.task_label + clsTip)}</span>`);
+      metaParts.push(`<span class="meta-pill">${escHtml(data.task_label + clsTip)}</span>`);
     }
     if (data.recalled_count > 0) {
-      metaParts.push(`<span class="meta-pill mem-pill">🧠 یادآوری ${data.recalled_count} چت قبلی</span>`);
+      metaParts.push(`<span class="meta-pill mem-pill">یادآوری ${data.recalled_count} چت قبلی</span>`);
     }
     if (data.skipped_covered_count > 0 && !data.direct_reask) {
-      metaParts.push(`<span class="meta-pill skip-pill">🔇 بدون تکرار (${data.skipped_covered_count})</span>`);
+      metaParts.push(`<span class="meta-pill skip-pill">بدون تکرار (${data.skipped_covered_count})</span>`);
     } else if (data.direct_reask) {
-      metaParts.push(`<span class="meta-pill skip-pill">🎯 پاسخ به پرسش مستقیم</span>`);
+      metaParts.push(`<span class="meta-pill skip-pill">پاسخ به پرسش مستقیم</span>`);
     }
 
     let inner = `<div class="ai-meta-bar" dir="rtl">${metaParts.join("")}</div>`;
     if (data.fallback_from) {
-      inner += `<div class="fallback-badge" dir="rtl">⚡ مدل ${escHtml(data.fallback_from)} محدود بود؛ پاسخ با ${escHtml(data.model)} تولید شد.</div>`;
+      inner += `<div class="fallback-badge" dir="rtl">مدل ${escHtml(data.fallback_from)} محدود بود؛ پاسخ با ${escHtml(data.model)} تولید شد.</div>`;
     }
     inner += `<div class="ai-ans-body">${renderMarkdownWithMath(answer)}</div>`;
     loadingBubble.innerHTML = inner;
@@ -2011,12 +2052,12 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
 
     const replyBtn = document.createElement("button");
     replyBtn.className = "mini-btn";
-    replyBtn.textContent = "↩️ ریپلای";
+    replyBtn.innerHTML = `${ICO.reply} ریپلای`;
     replyBtn.onclick = () => setReplyQuote(answer, loadingBubble.dataset.msgId || liveMsgId);
 
     const saveBtn = document.createElement("button");
     saveBtn.className = "mini-btn";
-    saveBtn.textContent = "📌 ذخیره یادداشت";
+    saveBtn.innerHTML = `${ICO.bookmark} ذخیره یادداشت`;
     saveBtn.onclick = async () => {
       await fetch("/api/notes", {
         method: "POST",
@@ -2034,18 +2075,18 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
           answer,
         }),
       });
-      saveBtn.textContent = "✓ ذخیره شد";
+      saveBtn.textContent = "ذخیره شد";
       saveBtn.disabled = true;
       await refreshBookNotesAndHighlights();
     };
 
     const copyBtn = document.createElement("button");
     copyBtn.className = "mini-btn";
-    copyBtn.textContent = "📋 کپی";
+    copyBtn.innerHTML = `${ICO.copy} کپی`;
     copyBtn.onclick = () => {
       navigator.clipboard.writeText(answer);
-      copyBtn.textContent = "✓ کپی شد";
-      setTimeout(() => { copyBtn.textContent = "📋 کپی"; }, 1200);
+      copyBtn.textContent = "کپی شد";
+      setTimeout(() => { copyBtn.innerHTML = `${ICO.copy} کپی`; }, 1200);
     };
 
     actions.appendChild(replyBtn);
@@ -2063,7 +2104,7 @@ async function askGemini({ mode, customQuestion = "", replyQuoteOverride = null 
     loadingBubble.innerHTML = `
       <div style="color:#b91c1c; font-weight:600;">${headline}</div>
       <div class="err-detail">${escHtml(err.message)}</div>
-      <div class="msg-actions"><button class="mini-btn retry-btn">🔄 تلاش مجدد</button></div>
+      <div class="msg-actions"><button class="mini-btn retry-btn">${ICO.refresh} تلاش مجدد</button></div>
     `;
     loadingBubble.querySelector(".retry-btn").onclick = () => {
       userBubble.remove();
@@ -2089,7 +2130,7 @@ function buildProfileAndQuotaHtml(snap) {
 
   const totalStudySec = (state.books || []).reduce((acc, b) => acc + getEffectiveStudySeconds(b), 0);
   let pHtml = "";
-  if (totalStudySec > 0) pHtml += `<div><strong>⏱️ مجموع زمان مطالعه کل کتابخانه:</strong> ${escHtml(formatStudyDuration(totalStudySec))}</div>`;
+  if (totalStudySec > 0) pHtml += `<div><strong>مجموع زمان مطالعه کل کتابخانه:</strong> ${escHtml(formatStudyDuration(totalStudySec))}</div>`;
   if (prof.recent_summary) pHtml += `<div><strong>مسیر فعلی:</strong> ${escHtml(prof.recent_summary)}</div>`;
   else pHtml += `<div class="empty-hint">با مطالعه کتاب‌ها و گفتگو، هوش مصنوعی سطح شما را بین همه کتاب‌ها به خاطر می‌سپارد.</div>`;
   if (explained.length) {
@@ -2101,7 +2142,7 @@ function buildProfileAndQuotaHtml(snap) {
   const qHtml = quotas.map((q) => {
     const pct = Math.min(100, Math.round(((q.today || 0) / Math.max(1, q.rpd_limit || 1)) * 100));
     const badge = q.cooldown_sec > 0
-      ? `<span class="quota-cool">⏳ استراحت <span dir="ltr">${q.cooldown_sec}s</span></span>`
+      ? `<span class="quota-cool">استراحت <span dir="ltr">${q.cooldown_sec}s</span></span>`
       : `<span class="quota-ok"><span class="q-dot"></span><span dir="ltr">${q.today} / ${q.rpd_limit}</span> روزانه</span>`;
     return `
       <div class="quota-row">
@@ -2142,21 +2183,21 @@ function renderMemoryTab() {
       <div class="mem-card-head">
         <span>${escHtml(m.book_title || "کتاب")} · ص ${escHtml(m.book_page || "?")}</span>
         <div>
-          <button class="mini-btn mem-toggle-ans">👁️ جواب</button>
+          <button class="mini-btn mem-toggle-ans">${ICO.eye} جواب</button>
           <button class="mini-btn mem-jump">باز کردن</button>
           <button class="mini-btn mem-del">حذف</button>
         </div>
       </div>
       <div><strong>پرسش:</strong> ${escHtml(m.question || "")}</div>
       <div class="mem-ans-box hidden">${renderMarkdownWithMath(m.answer || "")}</div>
-      <div class="quota-role">🤖 ${escHtml(m.model || "")} · ${escHtml(m.date || "")}</div>
+      <div class="quota-role">${escHtml(m.model || "")} · ${escHtml(m.date || "")}</div>
     `;
     const ansBox = card.querySelector(".mem-ans-box");
     const ansBtn = card.querySelector(".mem-toggle-ans");
     ansBtn.onclick = () => {
       const willShow = ansBox.classList.contains("hidden");
       ansBox.classList.toggle("hidden", !willShow);
-      ansBtn.textContent = willShow ? "🔽 بستن جواب" : "👁️ جواب";
+      ansBtn.innerHTML = willShow ? `${ICO.eyeOff} بستن جواب` : `${ICO.eye} جواب`;
       if (willShow && !ansBox.dataset.katexDone) {
         applyKatex(ansBox);
         ansBox.dataset.katexDone = "1";
@@ -2237,7 +2278,7 @@ async function runGlobalSearch(query) {
     const item = document.createElement("div");
     item.className = "search-hit-item";
     item.innerHTML = `
-      <div class="search-hit-meta">🧠 حافظه (${Math.round((m.relevance || 0) * 100)}%) · ${escHtml(m.book_title)} · ص ${escHtml(m.book_page)}</div>
+      <div class="search-hit-meta">حافظه (${Math.round((m.relevance || 0) * 100)}%) · ${escHtml(m.book_title)} · ص ${escHtml(m.book_page)}</div>
       <div class="search-hit-snip">${escHtml(m.question)} — ${escHtml((m.answer || "").slice(0, 120))}...</div>
     `;
     item.onclick = () => {
@@ -2252,7 +2293,7 @@ async function runGlobalSearch(query) {
     item.className = "search-hit-item";
     const highlighted = escHtml(h.snippet).replace(re, "<mark>$1</mark>");
     item.innerHTML = `
-      <div class="search-hit-meta">📖 ${escHtml(h.book_title)} · Ch. ${escHtml(h.chapter_num)} · ص ${escHtml(h.book_page)}</div>
+      <div class="search-hit-meta">${escHtml(h.book_title)} · فصل ${escHtml(h.chapter_num)} · ص ${escHtml(h.book_page)}</div>
       <div class="search-hit-snip">${highlighted}</div>
     `;
     item.onclick = () => {
@@ -2392,6 +2433,7 @@ async function refreshStatus() {
 }
 
 async function init() {
+  hydrateStaticIcons();
   try {
     const liveSrc = new EventSource("/api/live-session");
     window.addEventListener("beforeunload", () => liveSrc.close());
@@ -2570,7 +2612,7 @@ async function init() {
     await fetch("/api/collections", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), icon: "📁" }),
+      body: JSON.stringify({ name: name.trim(), icon: "" }),
     });
     await loadLibrary();
   };
@@ -2597,11 +2639,11 @@ async function init() {
 
   const runInspectorIsbnLookup = async () => {
     els.inspLookupIsbnBtn.disabled = true;
-    els.inspIsbnMsg.textContent = "⏳ در حال جستجوی ISBN در Open Library و Google Books...";
+    els.inspIsbnMsg.textContent = "در حال جستجوی ISBN...";
     try {
       const { ok, data, error } = await lookupIsbnMetadata(els.inspIsbn.value);
       if (!ok) {
-        els.inspIsbnMsg.textContent = `❌ ${error}`;
+        els.inspIsbnMsg.textContent = error;
         return;
       }
       els.inspIsbn.value = data.isbn || els.inspIsbn.value.trim();
@@ -2615,9 +2657,9 @@ async function init() {
       }
       if (data.bibtex) els.inspBibtex.textContent = data.bibtex;
       const srcTxt = (data.sources || []).join(" و ") || "بانک کتاب";
-      els.inspIsbnMsg.textContent = `✓ از ${srcTxt} دریافت شد — برای ثبت دکمه «ذخیره تغییرات» را بزنید.`;
+      els.inspIsbnMsg.textContent = `از ${srcTxt} دریافت شد — برای ثبت، «ذخیره تغییرات» را بزنید`;
     } catch (err) {
-      els.inspIsbnMsg.textContent = "❌ خطا در ارتباط با سرویس استعلام ISBN";
+      els.inspIsbnMsg.textContent = "خطا در ارتباط با سرویس استعلام ISBN";
     } finally {
       els.inspLookupIsbnBtn.disabled = false;
     }
@@ -2653,8 +2695,8 @@ async function init() {
 
   els.copyBibtexBtn.onclick = () => {
     navigator.clipboard.writeText(els.inspBibtex.textContent);
-    els.copyBibtexBtn.textContent = "✓ کپی شد";
-    setTimeout(() => { els.copyBibtexBtn.textContent = "📋 کپی"; }, 1200);
+    els.copyBibtexBtn.textContent = "کپی شد";
+    setTimeout(() => { els.copyBibtexBtn.innerHTML = `${ICO.copy} کپی`; }, 1200);
   };
   els.exportMdBtn.onclick = () => window.open(`/api/export?book_id=${encodeURIComponent(state.selectedBookId)}&fmt=markdown`, "_blank");
   els.exportAnkiBtn.onclick = () => window.open(`/api/export?book_id=${encodeURIComponent(state.selectedBookId)}&fmt=anki`, "_blank");
@@ -2766,7 +2808,7 @@ async function init() {
     const isDark = theme === "dark";
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
     if (els.themeToggleBtn) {
-      els.themeToggleBtn.textContent = isDark ? "☀️ روز" : "🌙 شب";
+      els.themeToggleBtn.innerHTML = isDark ? `${ICO.sun} روز` : `${ICO.moon} شب`;
       els.themeToggleBtn.title = isDark ? "تغییر به حالت روشن (Light Mode)" : "تغییر به حالت تاریک (Dark Mode)";
     }
     if (persist) {
@@ -2787,7 +2829,7 @@ async function init() {
   // Global Search + FTS/Semantic Switch
   els.searchModeBtn.onclick = () => {
     state.searchMode = state.searchMode === "fts" ? "semantic" : "fts";
-    els.searchModeBtn.textContent = state.searchMode === "fts" ? "FTS" : "🧠 معنایی";
+    els.searchModeBtn.textContent = state.searchMode === "fts" ? "FTS" : "معنایی";
     if (els.searchInput.value.trim()) runGlobalSearch(els.searchInput.value);
   };
   els.searchInput.addEventListener("input", () => {
@@ -2875,11 +2917,11 @@ async function init() {
   const runImportIsbnLookup = async () => {
     els.lookupImportIsbnBtn.disabled = true;
     els.importIsbnBadge.classList.remove("hidden");
-    els.importIsbnBadge.textContent = "⏳ در حال دریافت مشخصات کتاب از Open Library و Google Books...";
+    els.importIsbnBadge.textContent = "در حال دریافت مشخصات کتاب...";
     try {
       const { ok, data, error } = await lookupIsbnMetadata(els.importIsbn.value);
       if (!ok) {
-        els.importIsbnBadge.textContent = `❌ ${error}`;
+        els.importIsbnBadge.textContent = error;
         return;
       }
       els.importIsbn.value = data.isbn || els.importIsbn.value.trim();
@@ -2893,9 +2935,9 @@ async function init() {
       }
       const srcTxt = (data.sources || []).join(" و ") || "بانک کتاب";
       const pgInfo = data.total_pages ? ` · ${data.total_pages} صفحه` : "";
-      els.importIsbnBadge.textContent = `✓ مشخصات از ${srcTxt} دریافت شد (${data.year || "—"}${pgInfo})`;
+      els.importIsbnBadge.textContent = `مشخصات از ${srcTxt} دریافت شد (${data.year || "—"}${pgInfo})`;
     } catch (_) {
-      els.importIsbnBadge.textContent = "❌ خطا در ارتباط با سرویس استعلام ISBN";
+      els.importIsbnBadge.textContent = "خطا در ارتباط با سرویس استعلام ISBN";
     } finally {
       els.lookupImportIsbnBtn.disabled = false;
     }
@@ -2913,7 +2955,7 @@ async function init() {
           setPickedPdf(null);
           els.importPdfPath.value = chosen;
           const fname = chosen.split(/[\\/]/).pop() || chosen;
-          els.importFileBadge.textContent = `📄 فایل انتخاب‌شده: ${fname}`;
+          els.importFileBadge.textContent = `فایل انتخاب‌شده: ${fname}`;
           els.importFileBadge.classList.remove("hidden");
           if (!els.importTitle.value.trim()) {
             els.importTitle.value = fname.replace(/\.pdf$/i, "").replace(/[_]+/g, " ");
@@ -3037,14 +3079,14 @@ async function init() {
       els.agyPromptBox.classList.remove("hidden");
       els.agyPromptOutput.value = data.prompt;
       els.copyAgyPromptBtn.classList.remove("hidden");
-      els.agyMsg.textContent = "در صف Antigravity ثبت شد!";
+      els.agyMsg.textContent = "در صف Antigravity ثبت شد";
       await loadLibrary();
     }
   };
   els.copyAgyPromptBtn.onclick = () => {
     navigator.clipboard.writeText(els.agyPromptOutput.value);
-    els.copyAgyPromptBtn.textContent = "✓ کپی شد";
-    setTimeout(() => { els.copyAgyPromptBtn.textContent = "📋 کپی دستور"; }, 1400);
+    els.copyAgyPromptBtn.textContent = "کپی شد";
+    setTimeout(() => { els.copyAgyPromptBtn.innerHTML = `${ICO.copy} کپی دستور`; }, 1400);
   };
 
   // Modals: Global Memory & Settings
@@ -3059,12 +3101,12 @@ async function init() {
         </div>
         <div><strong>پرسش:</strong> ${escHtml(m.question || "")}</div>
         <div class="mem-ans-box">${renderMarkdownWithMath(m.answer || "")}</div>
-        <div class="quota-role">🤖 ${escHtml(m.model || "")}</div>
+        <div class="quota-role">${escHtml(m.model || "")}</div>
       </div>
     `).join("") || `<div class="empty-hint">هنوز گفتگویی ثبت نشده است.</div>`;
     els.globalMemContent.innerHTML =
       `<div class="mem-section">${pHtml}</div>` +
-      `<div class="mem-section"><div class="mem-sec-head"><span>📜 چت‌های اخیر هوش مصنوعی</span></div><div class="memory-list">${recentChats}</div></div>` +
+      `<div class="mem-section"><div class="mem-sec-head"><span>چت‌های اخیر هوش مصنوعی</span></div><div class="memory-list">${recentChats}</div></div>` +
       `<div class="mem-section"><div class="quota-grid">${qHtml}</div></div>`;
     applyKatex(els.globalMemContent);
     els.globalMemModal.classList.remove("hidden");
@@ -3087,7 +3129,7 @@ async function init() {
     });
     if ((await res.json()).ok) {
       els.apiKeyInput.value = "";
-      els.settingsMsg.textContent = "ذخیره شد!";
+      els.settingsMsg.textContent = "ذخیره شد";
       await refreshStatus();
       setTimeout(() => els.settingsModal.classList.add("hidden"), 700);
     }
@@ -3302,12 +3344,12 @@ function _updateLiveUiState(statusLabel, orbMode = "") {
   els.liveOrbMini.className = `live-orb-mini ${orbMode}`.trim();
   els.liveVoiceTopBtn.classList.toggle("active", liveState.connected);
   els.liveConnectBtn.classList.toggle("stop", liveState.connected);
-  els.liveConnectBtn.textContent = liveState.connected ? "⏹️ پایان مکالمه" : "🎙️ شروع ندای کتاب";
+  els.liveConnectBtn.innerHTML = liveState.connected ? `${ICO.stop} پایان مکالمه` : `${ICO.mic} شروع ندای کتاب`;
   els.livePttBtn.classList.toggle("hidden", !liveState.connected || !isPtt);
   els.livePttBtn.classList.toggle("talking", liveState.pttActive);
   els.livePttBtn.textContent = liveState.pttActive
-    ? "🔴 در حال صحبت... (رها/کلیک برای پاسخ)"
-    : "🎙️ کلیک یا نگه داشتن برای صحبت (Space)";
+    ? "در حال صحبت... (رها کنید تا پاسخ دهد)"
+    : "کلیک یا نگه داشتن برای صحبت (Space)";
   els.liveMuteBtn.classList.toggle("hidden", !liveState.connected || isPtt);
   els.liveSendCtxBtn.classList.toggle("hidden", !liveState.connected || state.view !== "reader");
   els.liveTextForm.classList.toggle("hidden", !liveState.connected);
@@ -3418,7 +3460,7 @@ async function _sendImageToLiveIfPresent(ctx) {
     card.className = "live-msg-img-card";
     const lbl = document.createElement("div");
     lbl.className = "live-msg-img-label";
-    lbl.textContent = `🖼️ ${ctx.kind_label || "تصویر"} · صفحه ${ctx.book_page || "?"} به ندای کتاب ارسال شد`;
+    lbl.textContent = `${ctx.kind_label || "تصویر"} · صفحه ${ctx.book_page || "?"} به ندای کتاب ارسال شد`;
     const thumb = document.createElement("img");
     thumb.src = imgUrl;
     thumb.alt = lbl.textContent;
@@ -3456,7 +3498,7 @@ async function _handleLiveToolCalls(functionCalls, ctx) {
     const args = fc.args || {};
     if (fc.name === "list_books_and_chapters") {
       const bid = String(args.book_id || "").trim();
-      _appendLiveItem("tool", `📚 بررسی فهرست کتاب‌ها${bid ? ` (${bid})` : ""}`);
+      _appendLiveItem("tool", `بررسی فهرست کتاب‌ها${bid ? ` (${bid})` : ""}`);
       try {
         const lr = await fetch(`/api/live-books?book_id=${encodeURIComponent(bid)}`);
         const ld = await lr.json();
@@ -3469,7 +3511,7 @@ async function _handleLiveToolCalls(functionCalls, ctx) {
       const sec = String(args.section_or_chapter || "").trim();
       const pg = String(args.page || "").trim();
       const off = Number(args.offset || 0) || 0;
-      _appendLiveItem("tool", `📖 خواندن مستقیم کتاب: ${sec || (pg ? `صفحه ${pg}` : (bid || "فصل"))}`);
+      _appendLiveItem("tool", `خواندن مستقیم کتاب: ${sec || (pg ? `صفحه ${pg}` : (bid || "فصل"))}`);
       try {
         const params = new URLSearchParams({
           book_id: bid,
@@ -3481,7 +3523,7 @@ async function _handleLiveToolCalls(functionCalls, ctx) {
         const rr = await fetch(`/api/live-read?${params.toString()}`);
         const rd = await rr.json();
         if (rd.found) {
-          _appendLiveItem("tool", `✅ متن «${rd.book_title}» (${rd.matched_section} · ص ${rd.page_range || "?"}) بارگذاری شد`);
+          _appendLiveItem("tool", `متن «${rd.book_title}» (${rd.matched_section} · ص ${rd.page_range || "?"}) بارگذاری شد`);
         }
         responses.push({ id: fc.id, name: fc.name, response: rd });
       } catch (err) {
@@ -3489,7 +3531,7 @@ async function _handleLiveToolCalls(functionCalls, ctx) {
       }
     } else if (fc.name === "search_library") {
       const q = String(args.query || "").trim();
-      _appendLiveItem("tool", `🔍 جستجو در کتابخانه: ${q}`);
+      _appendLiveItem("tool", `جستجو در کتابخانه: ${q}`);
       try {
         const sr = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=fts`);
         const sd = await sr.json();
@@ -3533,7 +3575,7 @@ async function _handleLiveToolCalls(functionCalls, ctx) {
               content: txt,
             }),
           });
-          _appendLiveItem("tool", `📝 یادداشت ذخیره شد: ${txt.slice(0, 50)}...`);
+          _appendLiveItem("tool", `یادداشت ذخیره شد: ${txt.slice(0, 50)}...`);
           if (state.view === "reader") loadHighlightsAndNotes();
           responses.push({ id: fc.id, name: fc.name, response: { saved: true } });
         } catch (err) {
@@ -3743,7 +3785,7 @@ async function startLiveVoiceSession(opts = {}) {
   liveState.vadMode = (els.liveVadSelect && els.liveVadSelect.value) || "long";
   liveState.pttActive = false;
   liveState.muted = liveState.vadMode === "ptt";
-  els.liveMuteBtn.textContent = "🎤 میکروفن باز";
+  els.liveMuteBtn.textContent = "میکروفن باز";
   _updateLiveUiState(isAuto ? "در حال اتصال مجدد خودکار..." : "در حال دریافت توکن امن و دسترسی میکروفن...", "");
 
   try {
@@ -3816,7 +3858,7 @@ async function startLiveVoiceSession(opts = {}) {
         } else {
           _updateLiveUiState("متصل · صحبت کنید (صبر بالا هنگام مکث فعال است)", "connected");
         }
-        _appendLiveItem("tool", `🟢 ندای کتاب متصل شد (${liveState.model} · ${liveState.voice})`);
+        _appendLiveItem("tool", `ندای کتاب متصل شد (${liveState.model} · ${liveState.voice})`);
         const customImgCtx = liveState.pendingImageCtx;
         liveState.pendingImageCtx = null;
         if (customImgCtx) {
@@ -3863,7 +3905,7 @@ async function startLiveVoiceSession(opts = {}) {
       }
 
       if (msg.goAway) {
-        _appendLiveItem("tool", "🔄 زمان نشست به پایان نزدیک شد — در حال تمدید خودکار اتصال...");
+        _appendLiveItem("tool", "زمان نشست به پایان نزدیک شد — در حال تمدید خودکار اتصال...");
         if (!liveState.manualStop) {
           stopLiveVoiceSession("در حال تمدید اتصال...", { preservePartial: false });
           liveState.reconnectTimer = setTimeout(() => startLiveVoiceSession({ isAutoReconnect: true }), 400);
@@ -3957,7 +3999,7 @@ async function startLiveVoiceSession(opts = {}) {
     };
 
     ws.onerror = () => {
-      _appendLiveItem("tool", "❌ خطا در ارتباط سوکت Live (اتصال اینترنت یا کلید API را بررسی کنید)");
+      _appendLiveItem("tool", "خطا در ارتباط سوکت Live (اتصال اینترنت یا کلید API را بررسی کنید)");
     };
 
     ws.onclose = (ev) => {
@@ -3984,7 +4026,7 @@ async function startLiveVoiceSession(opts = {}) {
             }
           }
           const delayMs = 800 * liveState.reconnectCount;
-          _appendLiveItem("tool", `🔄 اختلال موقت (${ev.code}) — در حال اتصال مجدد خودکار (${liveState.reconnectCount}/3) با مدل ${els.liveModelSelect?.value || liveState.model}...`);
+          _appendLiveItem("tool", `اختلال موقت (${ev.code}) — در حال اتصال مجدد خودکار (${liveState.reconnectCount}/3) با مدل ${els.liveModelSelect?.value || liveState.model}...`);
           stopLiveVoiceSession(`اتصال موقتاً قطع شد (${ev.code}) — اتصال مجدد...`);
           liveState.reconnectTimer = setTimeout(() => {
             if (!liveState.manualStop) startLiveVoiceSession({ isAutoReconnect: true });
@@ -3996,7 +4038,7 @@ async function startLiveVoiceSession(opts = {}) {
     };
   } catch (err) {
     stopLiveVoiceSession(`خطا: ${err.message || err}`);
-    _appendLiveItem("tool", `❌ ${err.message || err}`);
+    _appendLiveItem("tool", `${err.message || err}`);
   }
 }
 
@@ -4008,7 +4050,7 @@ function _sendExplainExcerptTurn(ctx) {
   const prompt = state.lang === "en"
     ? `Please explain this selected excerpt clearly and concisely out loud in spoken English (${ctx.book_title || "book"}, page ${ctx.book_page || ""}):\n"${sel}"` + (surrounding ? `\n\nSurrounding context:\n${surrounding}` : "")
     : `لطفاً همین متن انتخاب‌شده از کتاب «${ctx.book_title || ""}» (صفحه ${ctx.book_page || ""}) را خیلی روان، دقیق و به‌صورت صوتی و خلاصه برایم توضیح بده:\n«${sel}»` + (surrounding ? `\n\nبافت اطراف متن:\n${surrounding}` : "");
-  _appendLiveItem("user", `🎙️ توضیح صوتی: «${sel.slice(0, 110)}${sel.length > 110 ? "..." : ""}»`);
+  _appendLiveItem("user", `توضیح صوتی: «${sel.slice(0, 110)}${sel.length > 110 ? "..." : ""}»`);
   liveState.userTurnBuf = `توضیح صوتی: ${sel.slice(0, 120)}`;
   liveState.ws.send(JSON.stringify({
     clientContent: {
@@ -4024,10 +4066,10 @@ function openLiveVoiceModal(opts = false) {
   if (ctx.book_title) {
     const ch = ctx.chapter_title ? ` · ${ctx.chapter_title}` : "";
     const pg = ctx.book_page ? ` · ص ${ctx.book_page}` : "";
-    const imgTag = cfg.discussImageCtx ? ` · 🖼️ ${cfg.discussImageCtx.kind_label || "تصویر"}` : "";
-    els.liveContextChip.textContent = `📖 ${ctx.book_title}${ch}${pg}${imgTag}`;
+    const imgTag = cfg.discussImageCtx ? ` · ${cfg.discussImageCtx.kind_label || "تصویر"}` : "";
+    els.liveContextChip.textContent = `${ctx.book_title}${ch}${pg}${imgTag}`;
   } else {
-    els.liveContextChip.textContent = "📚 دسترسی به کل کتابخانه (با جستجوی خودکار)";
+    els.liveContextChip.textContent = "دسترسی به کل کتابخانه";
   }
   els.liveVoiceModal.classList.remove("hidden");
 
@@ -4067,7 +4109,7 @@ function bindLiveVoiceEvents() {
   const reconnectOnSwitch = async (label, resetHandle = true) => {
     if (!liveState.connected) return;
     if (resetHandle) liveState.resumptionHandle = "";
-    _appendLiveItem("tool", `🔄 ${label} با حفظ تاریخچهٔ گفتگوها...`);
+    _appendLiveItem("tool", `${label} با حفظ تاریخچهٔ گفتگوها...`);
     stopLiveVoiceSession("در حال تغییر صدا / مدل...", { manual: true });
     await startLiveVoiceSession({ isAutoReconnect: true });
   };
@@ -4127,7 +4169,7 @@ function bindLiveVoiceEvents() {
   els.liveMuteBtn.onclick = () => {
     if (!liveState.connected) return;
     liveState.muted = !liveState.muted;
-    els.liveMuteBtn.textContent = liveState.muted ? "🔇 میکروفن بی‌صدا" : "🎤 میکروفن باز";
+    els.liveMuteBtn.textContent = liveState.muted ? "میکروفن بی‌صدا" : "میکروفن باز";
     if (liveState.muted && liveState.ws?.readyState === WebSocket.OPEN) {
       liveState.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
       _updateLiveUiState("میکروفن بی‌صداست", "");
@@ -4147,7 +4189,7 @@ function bindLiveVoiceEvents() {
         turnComplete: false,
       },
     }));
-    _appendLiveItem("tool", `📖 صفحه فعلی (${ctx.chapter_title || "کتاب"}) به مکالمه اضافه شد`);
+    _appendLiveItem("tool", `صفحه فعلی (${ctx.chapter_title || "کتاب"}) به مکالمه اضافه شد`);
     await _sendImageToLiveIfPresent(ctx);
   };
 

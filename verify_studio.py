@@ -255,7 +255,7 @@ def run_all() -> None:
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
             assert page.evaluate("() => localStorage.getItem('smartbook_theme')") == "dark"
             dark_bg = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
-            assert dark_bg == "rgb(11, 17, 32)", f"Unexpected dark background: {dark_bg}"
+            assert dark_bg == "rgb(22, 21, 19)", f"Unexpected dark background: {dark_bg}"
             page.reload(wait_until="networkidle")
             page.wait_for_selector(".book-card")
             assert page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark"
@@ -283,10 +283,10 @@ def run_all() -> None:
                 const c = document.querySelector('.topbar-center').getBoundingClientRect();
                 const r = document.querySelector('.topbar-right').getBoundingClientRect();
                 const sb = document.getElementById('studyTimeBadge').getBoundingClientRect();
-                return { lRight: l.right, cLeft: c.left, cRight: c.right, rLeft: r.left, sbRight: sb.right };
+                return { lLeft: l.left, cLeft: c.left, cRight: c.right, rRight: r.right, sbLeft: sb.left };
             }""")
-            assert topbar_fit["lRight"] <= topbar_fit["cLeft"] + 2 and topbar_fit["sbRight"] <= topbar_fit["cLeft"] + 2, f"Left/study overlaps center: {topbar_fit}"
-            assert topbar_fit["cRight"] <= topbar_fit["rLeft"] + 2, f"Center overlaps right: {topbar_fit}"
+            assert topbar_fit["rRight"] <= topbar_fit["cLeft"] + 2 and topbar_fit["cRight"] <= topbar_fit["sbLeft"] + 2, f"Actions/study overlaps center: {topbar_fit}"
+            assert topbar_fit["cRight"] <= topbar_fit["lLeft"] + 2, f"Center overlaps brand: {topbar_fit}"
             # Also verify no topbar overlap at narrower 1180x760 window width
             page.set_viewport_size({"width": 1180, "height": 760})
             page.wait_for_timeout(100)
@@ -294,9 +294,9 @@ def run_all() -> None:
                 const l = document.querySelector('.topbar-left').getBoundingClientRect();
                 const c = document.querySelector('.topbar-center').getBoundingClientRect();
                 const r = document.querySelector('.topbar-right').getBoundingClientRect();
-                return { lRight: l.right, cLeft: c.left, cRight: c.right, rLeft: r.left };
+                return { lLeft: l.left, cLeft: c.left, cRight: c.right, rRight: r.right };
             }""")
-            assert narrow_fit["lRight"] <= narrow_fit["cLeft"] + 2 and narrow_fit["cRight"] <= narrow_fit["rLeft"] + 2, f"Narrow 1180px topbar overlap: {narrow_fit}"
+            assert narrow_fit["rRight"] <= narrow_fit["cLeft"] + 2 and narrow_fit["cRight"] <= narrow_fit["lLeft"] + 2, f"Narrow 1180px topbar overlap: {narrow_fit}"
             page.set_viewport_size({"width": 1440, "height": 900})
             # Verify Reader Zoom In / Out preserves exact visible block & page (zero jump!)
             assert page.locator("#zoomResetBtn").inner_text().strip() == "100%"
@@ -448,7 +448,7 @@ def run_all() -> None:
             page.wait_for_selector("#libraryView:not(.hidden)")
             assert page.locator("#inspIsbn").is_visible()
             assert page.locator("#inspLookupIsbnBtn").is_visible()
-            assert page.locator(f'.book-card[data-book-id="{ref_book_id}"] .card-open-btn').inner_text().strip() == "📎 اتصال PDF"
+            assert page.locator(f'.book-card[data-book-id="{ref_book_id}"] .card-open-btn').inner_text().strip() == "اتصال PDF"
             # Verify Live Voice Chat («ندای کتاب») modal + direct book/section tools + VAD config WebSocket setupComplete
             st_lb, _, lb_res = _req("/api/live-books")
             assert st_lb == 200 and lb_res["found"] and len(lb_res["books"]) >= 2
