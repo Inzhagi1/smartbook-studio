@@ -41,7 +41,7 @@ BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 ENV_PATH = BASE_DIR / ".env"
 DEFAULT_PORT = 8768
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 GITHUB_REPO = "Inzhagi1/smartbook-studio"
 _UPDATE_CACHE: dict = {"ts": 0.0, "data": None}
 

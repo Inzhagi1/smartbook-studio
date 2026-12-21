@@ -2,16 +2,95 @@
 
 from __future__ import annotations
 
+import base64
 import html as html_lib
 import json
+import os
 import re
 import threading
 import time
+import urllib.request
 import uuid
 from pathlib import Path
 import pymupdf
 
 import db
+
+_ENV_PATH = Path(__file__).resolve().parent / ".env"
+
+
+def _load_gemini_key_for_ingest() -> str:
+    env_k = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if env_k:
+        return env_k
+    if not _ENV_PATH.exists():
+        return ""
+    try:
+        for raw in _ENV_PATH.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.strip()
+            if line.startswith("GEMINI_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def _try_convert_equation_image_to_latex(img_path: Path, w: int, h: int, api_key: str) -> str | None:
+    """Convert short wide math equation crops into clean LaTeX using Gemini Vision.
+    Leaves chemical structures, spectra, charts, and diagrams untouched as images."""
+    if not api_key or h <= 0 or h > 95 or (w / max(1, h)) < 2.2 or not img_path.exists():
+        return None
+    try:
+        b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+        body = {
+            "model": "gemini-3.1-flash-lite",
+            "input": [
+                {
+                    "type": "text",
+                    "text": (
+                        "If this image contains ONLY a mathematical or physical equation/formula "
+                        "(NOT a chemical structure drawing, reaction scheme, spectrum, chart, or table), "
+                        "reply ONLY with the exact LaTeX wrapped in $$...$$. "
+                        "Otherwise reply EXACTLY: NOT_FORMULA"
+                    ),
+                },
+                {"type": "image", "data": b64, "mime_type": "image/png"},
+            ],
+            "generation_config": {"max_output_tokens": 256},
+        }
+        req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+                "Api-Revision": "2026-05-20",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        texts = []
+        for step in data.get("steps") or []:
+            if step.get("type") == "model_output":
+                for item in step.get("content") or []:
+                    if item.get("type") == "text" and item.get("text"):
+                        texts.append(item["text"])
+        if not texts:
+            for item in data.get("outputs") or []:
+                if item.get("type") == "text" and item.get("text"):
+                    texts.append(item["text"])
+        out = "\n".join(texts).strip()
+        if not out or "NOT_FORMULA" in out.upper():
+            return None
+        if not (out.startswith("$$") and out.endswith("$$")):
+            m = re.search(r"\$\$.+?\$\$", out, re.S)
+            if not m:
+                return None
+            out = m.group(0).strip()
+        return out
+    except Exception:
+        return None
 
 INGEST_JOBS: dict[str, dict] = {}
 JOBS_LOCK = threading.Lock()
@@ -364,7 +443,7 @@ def _find_graphic_regions(page: pymupdf.Page, text_dict: dict) -> list[dict]:
     if not raw_rects:
         return []
 
-    # Merge overlapping raw_rects of the same kind (keep tables separate from nearby graphics)
+    # Merge overlapping raw_rects of the same kind
     merged: list[tuple[str, pymupdf.Rect]] = []
     for kind, r in sorted(raw_rects, key=lambda x: x[1].y0):
         exp = pymupdf.Rect(r.x0 - 12, r.y0 - 10, r.x1 + 12, r.y1 + 10)
@@ -376,6 +455,27 @@ def _find_graphic_regions(page: pymupdf.Page, text_dict: dict) -> list[dict]:
                 break
         if not hit:
             merged.append((kind, pymupdf.Rect(r)))
+
+    # Absorb any vector/raster graphic enclosed by or overlapping a ruled table band
+    # so chemical structures/diagrams inside a table never split the table into 2 images.
+    tables_only = [mr for mkind, mr in merged if mkind == "table"]
+    if tables_only:
+        absorbed: list[tuple[str, pymupdf.Rect]] = []
+        table_idx_map: list[pymupdf.Rect] = [pymupdf.Rect(t) for t in tables_only]
+        for mkind, mr in merged:
+            if mkind == "table":
+                continue
+            matched_ti = -1
+            for ti, tr in enumerate(table_idx_map):
+                exp_t = pymupdf.Rect(tr.x0 - 16, tr.y0 - 10, tr.x1 + 16, tr.y1 + 10)
+                if mr.intersects(exp_t):
+                    table_idx_map[ti] = tr | mr
+                    matched_ti = ti
+                    break
+            if matched_ti == -1:
+                absorbed.append((mkind, mr))
+        merged = [("table", tr) for tr in table_idx_map] + absorbed
+        merged.sort(key=lambda x: x[1].y0)
 
     out = []
     for kind, mr in merged:
@@ -724,9 +824,23 @@ def ingest_pdf(
                         else:
                             page_items.append((seg_y0, kind, j_plain, j_html, new_sec, "", 0, 0, br.x0, br.x1))
 
+                gemini_key_cache = _load_gemini_key_for_ingest() if graphic_slots else ""
                 for gs in graphic_slots:
-                    desc = f"[Table on p. {pno}]" if gs["kind"] == "table" else f"[Figure / Diagram on p. {pno}]"
-                    page_items.append((gs["y0"], gs["kind"], desc, "", None, gs["img"], gs["w"], gs["h"], gs["x0"], gs["x1"]))
+                    eq_latex = None
+                    if gs["kind"] != "table" and gemini_key_cache:
+                        img_abs = book_dir / gs["img"]
+                        eq_latex = _try_convert_equation_image_to_latex(img_abs, gs["w"], gs["h"], gemini_key_cache)
+                        if eq_latex:
+                            try:
+                                img_abs.unlink(missing_ok=True)
+                            except OSError:
+                                pass
+                    if eq_latex:
+                        safe_eq = html_lib.escape(eq_latex)
+                        page_items.append((gs["y0"], "para", eq_latex, safe_eq, None, "", 0, 0, gs["x0"], gs["x1"]))
+                    else:
+                        desc = f"[Table on p. {pno}]" if gs["kind"] == "table" else f"[Figure / Diagram on p. {pno}]"
+                        page_items.append((gs["y0"], gs["kind"], desc, "", None, gs["img"], gs["w"], gs["h"], gs["x0"], gs["x1"]))
 
                 # Detect two-column reading order (left column top-to-bottom BEFORE right column top-to-bottom)
                 mid_x = pw * 0.49

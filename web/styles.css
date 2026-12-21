@@ -901,3 +901,49 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
   padding: 2px 6px;
 }
 .update-banner-close:hover { color: var(--text, #f1f5f9); }
+
+/* Clickable in-text figure/table cross-references + return pill */
+.fig-ref-link {
+  display: inline;
+  padding: 0 3px;
+  margin: 0;
+  border: none;
+  border-bottom: 1.5px dashed var(--accent, #d97706);
+  border-radius: 3px;
+  background: rgba(217, 119, 6, 0.1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.fig-ref-link:hover {
+  background: rgba(217, 119, 6, 0.24);
+}
+.fig-ref-target-flash {
+  outline: 2.5px solid var(--accent, #d97706);
+  outline-offset: 4px;
+  border-radius: 8px;
+  transition: outline-color 0.3s ease;
+}
+.fig-return-pill {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 940;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+  background: var(--accent, #d97706);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  direction: rtl;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.fig-return-pill:hover {
+  transform: translateY(-1px);
+  opacity: 0.94;
+}

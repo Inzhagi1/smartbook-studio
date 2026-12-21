@@ -1390,6 +1390,141 @@ function renderActiveChapter() {
       }
     };
   });
+  _wireFigureCrossRefs();
+  applyKatex(els.bookContent);
+}
+
+let _figJumpOrigin = null;
+
+function _normDigitsEn(s) {
+  return String(s || "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+}
+
+function _figRefKey(kindRaw, numRaw) {
+  const k = String(kindRaw || "").toLowerCase();
+  const n = _normDigitsEn(numRaw).toLowerCase().trim();
+  if (/^(table|tables|جدول)/.test(k)) return `tab:${n}`;
+  if (/^(scheme|schemes)/.test(k)) return `sch:${n}`;
+  if (/^(chart|charts|نمودار)/.test(k)) return `cht:${n}`;
+  return `fig:${n}`;
+}
+
+function _hideFigReturnPill() {
+  const p = document.getElementById("figReturnPill");
+  if (p) p.remove();
+  _figJumpOrigin = null;
+}
+
+function _showFigReturnPill(labelText) {
+  let pill = document.getElementById("figReturnPill");
+  if (!pill) {
+    pill = document.createElement("button");
+    pill.id = "figReturnPill";
+    pill.type = "button";
+    pill.className = "fig-return-pill";
+    pill.setAttribute("aria-label", "بازگشت به متن");
+    document.body.appendChild(pill);
+  }
+  pill.textContent = `↩ بازگشت به متن (${labelText})`;
+  pill.onclick = () => {
+    if (_figJumpOrigin && els.readerScroll) {
+      const origin = _figJumpOrigin;
+      _hideFigReturnPill();
+      els.readerScroll.scrollTo({ top: origin.scrollTop, behavior: "smooth" });
+      if (origin.el) {
+        origin.el.classList.remove("fig-ref-target-flash");
+        void origin.el.offsetWidth;
+        origin.el.classList.add("fig-ref-target-flash");
+        setTimeout(() => origin.el?.classList.remove("fig-ref-target-flash"), 1600);
+      }
+    } else {
+      _hideFigReturnPill();
+    }
+  };
+}
+
+function _wireFigureCrossRefs() {
+  _hideFigReturnPill();
+  if (!els.bookContent) return;
+  const targets = new Map();
+  const headRx = /^(Table|Tables|Fig\.|Figure|Figures|Scheme|Schemes|Chart|Charts|جدول|شکل|نمودار)\s+([0-9۰-۹]+(?:\.[0-9۰-۹]+)?)([a-z])?/i;
+
+  els.bookContent.querySelectorAll(".blk-graphic, .blk-table").forEach((block) => {
+    const labelEl = block.querySelector(".blk-fig-num, .blk-fig-caption");
+    const raw = (labelEl?.textContent || "").trim();
+    const m = raw.match(headRx);
+    if (!m) return;
+    const baseNum = _normDigitsEn(m[2]);
+    const fullNum = m[3] ? `${baseNum}${m[3].toLowerCase()}` : baseNum;
+    const baseKey = _figRefKey(m[1], baseNum);
+    const fullKey = _figRefKey(m[1], fullNum);
+    if (!targets.has(fullKey)) targets.set(fullKey, block);
+    if (!targets.has(baseKey)) targets.set(baseKey, block);
+  });
+
+  if (!targets.size) return;
+
+  const refRx = /\b(Figures?|Figs?\.|Tables?|Schemes?|Charts?)\s+(\d+(?:\.\d+)?)([a-z])?\b|(شکل|جدول|نمودار)\s+([0-9۰-۹]+(?:\.[0-9۰-۹]+)?)([a-z])?/gi;
+
+  els.bookContent.querySelectorAll(".blk-para").forEach((para) => {
+    const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || node.nodeValue.trim().length < 4) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p || p.closest("a, button, .katex, .fig-ref-link, code, pre")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+    textNodes.forEach((tn) => {
+      const txt = tn.nodeValue;
+      refRx.lastIndex = 0;
+      if (!refRx.test(txt)) return;
+      refRx.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let lastIdx = 0;
+      let changed = false;
+      let m;
+      while ((m = refRx.exec(txt)) !== null) {
+        const kindRaw = m[1] || m[4];
+        const numRaw = m[2] || m[5];
+        const suf = (m[3] || m[6] || "").toLowerCase();
+        const fullKey = _figRefKey(kindRaw, numRaw + suf);
+        const baseKey = _figRefKey(kindRaw, numRaw);
+        const targetEl = targets.get(fullKey) || targets.get(baseKey);
+        if (!targetEl) continue;
+
+        if (m.index > lastIdx) frag.appendChild(document.createTextNode(txt.slice(lastIdx, m.index)));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fig-ref-link";
+        const label = m[0];
+        btn.textContent = label;
+        btn.title = "رفتن به شکل / جدول";
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          if (els.readerScroll) {
+            _figJumpOrigin = { scrollTop: els.readerScroll.scrollTop, el: para };
+            scrollInsideContainer(els.readerScroll, targetEl, "center", "smooth");
+          }
+          targetEl.classList.remove("fig-ref-target-flash");
+          void targetEl.offsetWidth;
+          targetEl.classList.add("fig-ref-target-flash");
+          setTimeout(() => targetEl.classList.remove("fig-ref-target-flash"), 1700);
+          _showFigReturnPill(label);
+        };
+        frag.appendChild(btn);
+        lastIdx = m.index + m[0].length;
+        changed = true;
+      }
+      if (changed) {
+        if (lastIdx < txt.length) frag.appendChild(document.createTextNode(txt.slice(lastIdx)));
+        tn.parentNode.replaceChild(frag, tn);
+      }
+    });
+  });
 }
 
 function getSurroundingContext(blockId) {

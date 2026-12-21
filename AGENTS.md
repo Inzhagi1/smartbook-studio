@@ -38,4 +38,5 @@ Rules:
 - Keep the running desktop app (`SmartBook_Studio.pyw`) open during updates; never kill it.
 - After code changes run `py verify_studio.py` and report the real result (zero failures required before release).
 - GitHub releases (`Inzhagi1/smartbook-studio`, **public repository**): RTL release notes, code-only descriptions — never mention private book titles, authors, or chapter names in commits/CHANGELOG/releases.
+- Release batching policy: do **NOT** push or release to GitHub after every single small change; keep changes local, track pending updates, and proactively suggest publishing a new release only once 2–3+ meaningful improvements/fixes accumulate (or when the user explicitly asks).
 - UI conventions: `dir="rtl" lang="fa"` root, warm paper/ink palette, Vazirmatn + mono for figures, Western digits, line icons (no emoji), named transitions only.
