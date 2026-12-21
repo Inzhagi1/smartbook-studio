@@ -317,7 +317,7 @@ def build_user_prompt(
         ]
         parts.append("[Related Excerpts Found in Other Books of User's Library — یک خط اشاره مفید در پایان در صورت ارتباط]\n" + "\n".join(cr_lines))
 
-    if ctx:
+    if ctx and not (mode == "translate" and selected):
         parts.append(f"[Surrounding Textbook Context]\n{ctx}")
     if selected:
         parts.append(f"[Selected Text]\n\"{selected}\"")
