@@ -41,6 +41,54 @@ BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 ENV_PATH = BASE_DIR / ".env"
 DEFAULT_PORT = 8768
+APP_VERSION = "1.1.0"
+GITHUB_REPO = "Inzhagi1/smartbook-studio"
+_UPDATE_CACHE: dict = {"ts": 0.0, "data": None}
+
+
+def _parse_semver(tag: str) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", str(tag or ""))
+    return tuple(int(n) for n in nums[:3]) if nums else (0,)
+
+
+def _check_github_update() -> dict:
+    now = time.time()
+    cached = _UPDATE_CACHE.get("data")
+    if cached and (now - float(_UPDATE_CACHE.get("ts") or 0.0)) < 6 * 3600:
+        return cached
+    base = {
+        "ok": False,
+        "current_version": APP_VERSION,
+        "latest_version": APP_VERSION,
+        "has_update": False,
+        "release_url": f"https://github.com/{GITHUB_REPO}/releases/latest",
+        "release_name": "",
+    }
+    try:
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"SmartBookStudio/{APP_VERSION}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            rel = json.loads(resp.read().decode("utf-8"))
+        latest_tag = str(rel.get("tag_name") or "").strip()
+        latest_clean = latest_tag.lstrip("vV")
+        has_upd = _parse_semver(latest_clean) > _parse_semver(APP_VERSION)
+        base.update({
+            "ok": True,
+            "latest_version": latest_clean or APP_VERSION,
+            "has_update": has_upd,
+            "release_url": str(rel.get("html_url") or base["release_url"]),
+            "release_name": str(rel.get("name") or latest_tag),
+        })
+    except Exception:
+        pass
+    _UPDATE_CACHE["ts"] = now
+    _UPDATE_CACHE["data"] = base
+    return base
 
 SERVER_PORT = int(os.environ.get("PORT", str(DEFAULT_PORT)))
 SESSION_LOCK = threading.Lock()
@@ -136,7 +184,15 @@ def _format_profile_context(lang: str, profile: dict | None) -> str:
     return "\n".join(lines)
 
 
-def build_system_instruction(lang: str, book_title: str = "", chapter_title: str = "", profile: dict | None = None) -> str:
+def build_system_instruction(lang: str, book_title: str = "", chapter_title: str = "", profile: dict | None = None, mode: str = "") -> str:
+    if mode == "translate":
+        return (
+            "تو یک مترجم دقیق و حرفه‌ای متون علمی هستی.\n"
+            "قانون مطلق: **فقط و فقط متن انتخاب‌شده را به فارسی دقیق و روان ترجمه کن.**\n"
+            "- هیچ توضیح اضافه، تفسیر علمی، تعریف، مثال، جمع‌بندی یا سلام و تعارف ننویس.\n"
+            "- اگر فقط چند کلمه یا یک عبارت کوتاه انتخاب شده، فقط ترجمه همان چند کلمه/عبارت را بنویس.\n"
+            "- اصطلاحات کلیدی علمی را در صورت نیاز فقط داخل پرانتز کنار ترجمه نگه دار و فرمول‌ها را بدون تغییر با `$...$` حفظ کن."
+        )
     src_label = f"{book_title} — {chapter_title}".strip(" —") or "Academic Textbook"
     profile_block = _format_profile_context(lang, profile)
     extra_profile = f"\n\n{profile_block}" if profile_block else ""
@@ -224,13 +280,13 @@ def build_user_prompt(
     mode_prompts_fa = {
         "explain": "عبارت یا پاراگراف انتخاب‌شده را به زبان ساده، روان و مفهومی توضیح بده (بدون تکرار مطالب گفته‌شده قبلی).",
         "mechanism": "مکانیسم، دلیل علمی (چرایی)، اثرات فضایی/الکترونی، اوربیتال‌ها و استریوشیمیِ این بخش را مرحله‌به‌مرحله بشکاف (بدون بازگویی تکراری‌ها).",
-        "translate": "این بخش را به‌طور کامل، دقیق و روان (بدون خلاصه‌سازی) به فارسی ترجمه کن و اصطلاحات کلیدی انگلیسی را در پرانتز بگذار.",
+        "translate": "فقط متن انتخاب‌شده زیر را دقیق و روان به فارسی ترجمه کن. هیچ توضیح اضافه، تعریف، تفسیر یا مقدمه‌ای ننویس و فقط خودِ ترجمه را برگردان (حتی اگر فقط چند کلمه باشد).",
         "figure": "این شکل یا جدول را با توجه به متن اطرافش به‌طور کامل تحلیل و توضیح بده (بدون تکرار تعاریف قبلی).",
     }
     mode_prompts_en = {
         "explain": "Explain what is NEW in the selected excerpt clearly and intuitively without repeating basics already covered.",
         "mechanism": "Walk through the mechanism, electronic/steric/orbital reasoning step by step without repeating prior explanations.",
-        "translate": "Provide an accurate, fluent Persian translation of the selected excerpt alongside key English terms.",
+        "translate": "Translate ONLY the selected excerpt accurately and fluently into Persian. Output ONLY the translation itself with zero explanations, definitions, commentary, or greetings.",
         "figure": "Explain this figure/table thoroughly in light of surrounding context without repeating prior definitions.",
     }
 
@@ -254,7 +310,7 @@ def build_user_prompt(
                 + bullet_list
             )
 
-    if cross_refs:
+    if cross_refs and mode != "translate":
         cr_lines = [
             f"- «{r['book_title']}» ({r['chapter_title']}, ص {r['book_page']}): {r['snippet'][:140]}"
             for r in cross_refs[:3]
@@ -325,7 +381,7 @@ def _single_interaction_request(
     spec = MODEL_SPECS.get(model, {})
     max_ctx_chars = int(spec.get("max_context_chars") or 16000)
 
-    sys_inst = build_system_instruction(lang, book_title, chapter_title, profile=profile)
+    sys_inst = build_system_instruction(lang, book_title, chapter_title, profile=profile, mode=str(payload.get("mode") or ""))
     prompt_text = build_user_prompt(
         payload,
         max_ctx_chars=max_ctx_chars,
@@ -978,6 +1034,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
             snap = MEMORY.public_snapshot(limit=0)
             books = db.list_books()
             self._send_json({
+                "version": APP_VERSION,
                 "has_key": bool(key),
                 "masked_key": mask_key(key),
                 "default_model": resolve_model(env.get("DEFAULT_MODEL")),
@@ -988,6 +1045,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 "profile_chats": snap["profile"].get("total_chats", 0),
                 "quota_status": snap["quota_status"],
             })
+            return
+
+        if parsed.path == "/api/check-update":
+            self._send_json(_check_github_update())
             return
 
         if parsed.path == "/api/library":

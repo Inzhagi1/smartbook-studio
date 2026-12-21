@@ -4262,4 +4262,31 @@ function bindLiveVoiceEvents() {
   };
 }
 
+async function checkForAppUpdate() {
+  try {
+    const res = await fetch("/api/check-update");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data?.has_update || !data.latest_version) return;
+    const dismissedKey = "smartbook_dismissed_update";
+    if (localStorage.getItem(dismissedKey) === data.latest_version) return;
+    if (document.getElementById("updateBanner")) return;
+    const bar = document.createElement("div");
+    bar.id = "updateBanner";
+    bar.className = "update-banner";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = `
+      <span class="update-banner-text">نسخه جدید <b>v${escHtml(data.latest_version)}</b> منتشر شد!</span>
+      <a class="update-banner-link" href="${escHtml(data.release_url)}" target="_blank" rel="noopener noreferrer">مشاهده و دانلود</a>
+      <button type="button" class="update-banner-close" title="بستن" aria-label="بستن">×</button>
+    `;
+    bar.querySelector(".update-banner-close").onclick = () => {
+      try { localStorage.setItem(dismissedKey, data.latest_version); } catch (_) {}
+      bar.remove();
+    };
+    document.body.appendChild(bar);
+  } catch (_) {}
+}
+
 init();
+setTimeout(checkForAppUpdate, 2000);

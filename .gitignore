@@ -21,3 +21,5 @@ studio.log
 # Local knowledge graph cache (regenerable)
 graphify-out/
 backups/
+bug_tracker.html
+MY_BUG_NOTES.md
