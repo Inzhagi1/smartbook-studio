@@ -961,13 +961,14 @@ async function flushStudyTime(bookId = "", keepalive = false) {
 }
 
 function showLibraryView() {
-  if (state.activeBook?.id) {
-    if (_restoreCancelFn) _restoreCancelFn();
-    _saveResumeState("", "", true);
-    flushStudyTime(state.activeBook.id, true);
+  const prevBookId = state.activeBook?.id || "";
+  if (prevBookId) {
+    try { if (_restoreCancelFn) { _restoreCancelFn(); _restoreCancelFn = null; } } catch (_) {}
+    try { _saveResumeState("", "", true); } catch (_) {}
+    try { flushStudyTime(prevBookId, true); } catch (_) {}
   }
   state.view = "library";
-  _saveResumeState();
+  try { _saveResumeState(); } catch (_) {}
   els.libraryView.classList.remove("hidden");
   els.readerView.classList.add("hidden");
   els.backToLibBtn.classList.add("hidden");
@@ -1018,7 +1019,7 @@ async function openBook(bookId, preferredChId = "", preferredBlockId = "", opts 
   els.chapterSelect.classList.remove("hidden");
   els.agyTopBtn.classList.remove("hidden");
   els.brandTitle.textContent = book.title;
-  els.searchInput.placeholder = `Search in library or '${book.title.slice(0, 20)}...'`;
+  els.searchInput.placeholder = `جستجو در کتابخانه یا «${book.title.slice(0, 24)}...»`;
 
   const [idxRes, notesRes] = await Promise.all([
     fetch(_bookAssetUrl(book.id, "book_index.json")),
@@ -1336,12 +1337,14 @@ function renderActiveChapter() {
 
         const badge = document.createElement("div");
         if (prevCap) {
+          consumedCaptions.add(prevCap.id);
           const m = (prevCap.text || "").match(/^(?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+(?:\.\d+)?[a-z]?/i);
           badge.className = "blk-fig-num";
           badge.textContent = m ? m[0] : (b.kind === "table" ? `جدول #${figSeq} · صفحه ${b.book_page}` : `شکل #${figSeq} · صفحه ${b.book_page}`);
         } else {
-          badge.className = "blk-fig-num blk-fig-subtle";
-          badge.textContent = b.kind === "table" ? `جدول #${figSeq} · صفحه ${b.book_page}` : `شکل #${figSeq} · صفحه ${b.book_page}`;
+          const own = (b.text || "").match(/^(?:Table|Tables|Fig\.|Figure|Figures|Scheme|Chart|جدول|شکل|نمودار)\s+\d+(?:\.\d+)?[a-z]?/i);
+          badge.className = own ? "blk-fig-num" : "blk-fig-num blk-fig-subtle";
+          badge.textContent = own ? own[0] : (b.kind === "table" ? `جدول #${figSeq} · صفحه ${b.book_page}` : `شکل #${figSeq} · صفحه ${b.book_page}`);
         }
         el.appendChild(badge);
       }
@@ -4050,7 +4053,9 @@ async function startLiveVoiceSession(opts = {}) {
     };
 
     ws.onerror = () => {
-      _appendLiveItem("tool", "خطا در ارتباط سوکت Live (اتصال اینترنت یا کلید API را بررسی کنید)");
+      if (liveState.reconnectCount === 0) {
+        _appendLiveItem("tool", "اختلال کوتاه در ارتباط صوتی — در حال بررسی اتصال...");
+      }
     };
 
     ws.onclose = (ev) => {
@@ -4078,7 +4083,9 @@ async function startLiveVoiceSession(opts = {}) {
           }
           const delayMs = 800 * liveState.reconnectCount;
           _appendLiveItem("tool", `اختلال موقت (${ev.code}) — در حال اتصال مجدد خودکار (${liveState.reconnectCount}/3) با مدل ${els.liveModelSelect?.value || liveState.model}...`);
-          stopLiveVoiceSession(`اتصال موقتاً قطع شد (${ev.code}) — اتصال مجدد...`);
+          stopLiveVoiceSession(`اتصال موقتاً قطع شد (${ev.code}) — اتصال مجدد...`, {
+            preservePartial: Boolean(liveState.pendingContinuation),
+          });
           liveState.reconnectTimer = setTimeout(() => {
             if (!liveState.manualStop) startLiveVoiceSession({ isAutoReconnect: true });
           }, delayMs);

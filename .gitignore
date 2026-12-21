@@ -17,3 +17,7 @@ venv/
 preview_*.png
 *.log
 studio.log
+
+# Local knowledge graph cache (regenerable)
+graphify-out/
+backups/

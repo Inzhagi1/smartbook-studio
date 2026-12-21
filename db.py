@@ -7,10 +7,12 @@ import sqlite3
 import threading
 import time
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "library.db"
+BACKUPS_DIR = BASE_DIR / "backups"
 BOOKS_DIR = BASE_DIR / "books"
 INBOX_PATH = BASE_DIR / "antigravity_inbox.json"
 
@@ -36,9 +38,37 @@ COVER_PALETTE = [
 def get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(str(DB_PATH), timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=30000;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
+
+
+def backup_db(max_keep: int = 5, min_interval_sec: int = 86400) -> Path | None:
+    """Create a safe online SQLite backup (keeps the latest `max_keep` copies)."""
+    if not DB_PATH.exists():
+        return None
+    BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+    existing = sorted(BACKUPS_DIR.glob("library_*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if min_interval_sec > 0 and existing:
+        if (time.time() - existing[0].stat().st_mtime) < min_interval_sec:
+            return existing[0]
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    dest = BACKUPS_DIR / f"library_{stamp}.db"
+    with DB_LOCK:
+        src_conn = get_conn()
+        dst_conn = sqlite3.connect(str(dest))
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+            src_conn.close()
+    for old in sorted(BACKUPS_DIR.glob("library_*.db"), key=lambda p: p.stat().st_mtime, reverse=True)[max_keep:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return dest
 
 
 def init_db() -> None:
@@ -46,6 +76,7 @@ def init_db() -> None:
     with DB_LOCK:
         conn = get_conn()
         try:
+            conn.execute("PRAGMA journal_mode=WAL;")
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS books (
@@ -159,6 +190,11 @@ def init_db() -> None:
                     section,
                     text_content
                 );
+
+                CREATE INDEX IF NOT EXISTS idx_chat_memory_book_ts ON chat_memory(book_id, ts DESC);
+                CREATE INDEX IF NOT EXISTS idx_chat_memory_ts ON chat_memory(ts DESC);
+                CREATE INDEX IF NOT EXISTS idx_highlights_book_ch ON highlights(book_id, chapter_id);
+                CREATE INDEX IF NOT EXISTS idx_notes_book_created ON notes(book_id, created_at DESC);
                 """
             )
             # Safe schema migrations for existing databases
@@ -176,6 +212,10 @@ def init_db() -> None:
             conn.commit()
         finally:
             conn.close()
+    try:
+        backup_db(max_keep=5, min_interval_sec=86400)
+    except Exception:
+        pass
 
 
 def _row_to_book(r: sqlite3.Row, col_map: dict[str, list[str]]) -> dict:
@@ -467,30 +507,36 @@ def search_library_fts(query: str, book_id: str = "", limit: int = 50) -> list[d
     with DB_LOCK:
         conn = get_conn()
         try:
-            # Handle page-number lookup cleanly + FTS5 tokenized match
-            tokens = [t.strip('"') for t in q.replace("-", " ").split() if t.strip()]
-            fts_expr = " AND ".join(f'"{t}"*' for t in tokens[:6]) if tokens else f'"{q}"'
+            # Handle page-number lookup cleanly + weighted BM25 FTS5 tokenized match
+            tokens = [t.strip('"\'*()') for t in q.replace("-", " ").split() if t.strip('"\'*()')]
+            and_expr = " AND ".join(f'"{t}"*' for t in tokens[:6]) if tokens else f'"{q}"'
+            or_expr = " OR ".join(f'"{t}"*' for t in tokens[:6]) if len(tokens) > 1 else ""
             where_extra = " AND book_id = ?" if book_id else ""
-            params: list = [fts_expr]
-            if book_id:
-                params.append(book_id)
-            params.append(limit)
+
+            def _run_fts(expr: str) -> list:
+                params: list = [expr]
+                if book_id:
+                    params.append(book_id)
+                params.append(limit)
+                try:
+                    return conn.execute(
+                        f"""
+                        SELECT book_id, book_title, chapter_id, chapter_num, chapter_title,
+                               block_id, book_page, section, text_content
+                        FROM book_blocks_fts
+                        WHERE book_blocks_fts MATCH ? {where_extra}
+                        ORDER BY bm25(book_blocks_fts, 0, 0, 0, 0, 0, 0, 4.0, 6.0, 1.0)
+                        LIMIT ?
+                        """,
+                        params,
+                    ).fetchall()
+                except sqlite3.OperationalError:
+                    return []
 
             results = []
-            try:
-                rows = conn.execute(
-                    f"""
-                    SELECT book_id, book_title, chapter_id, chapter_num, chapter_title,
-                           block_id, book_page, section, text_content
-                    FROM book_blocks_fts
-                    WHERE book_blocks_fts MATCH ? {where_extra}
-                    ORDER BY rank
-                    LIMIT ?
-                    """,
-                    params,
-                ).fetchall()
-            except sqlite3.OperationalError:
-                rows = []
+            rows = _run_fts(and_expr)
+            if not rows and or_expr:
+                rows = _run_fts(or_expr)
 
             if not rows and q.isdigit():
                 p2 = [q]
