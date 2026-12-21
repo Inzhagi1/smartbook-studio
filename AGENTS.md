@@ -5,9 +5,11 @@ Python (`pywebview` + local HTTP `app_server.py` + SQLite/FTS5 `db.py`/`library.
 
 ## Automatic Skill Usage (no need to name skills in chat)
 
-For every task in this project, automatically select the matching `agency-*` skill(s) from
-`C:\Users\jahan rayane\.gemini\config\skills\<slug>\SKILL.md` and read the relevant `SKILL.md`
-before editing. The user will not list skill names; pick them from this routing table:
+For every task in this project, automatically select the matching `agency-*` skill(s) from the
+project-local `.claude/skills/<slug>/SKILL.md` (checked into the repo so cloud sessions see them
+too). If that folder is absent, fall back to the user-global
+`~/.gemini/config/skills/<slug>/SKILL.md`. Read the relevant `SKILL.md` before editing.
+The user will not list skill names; pick them from this routing table:
 
 | Task area | Skills to consult automatically |
 | --- | --- |
@@ -35,5 +37,5 @@ Rules:
 
 - Keep the running desktop app (`SmartBook_Studio.pyw`) open during updates; never kill it.
 - After code changes run `py verify_studio.py` and report the real result (zero failures required before release).
-- GitHub releases (`Inzhagi1/smartbook-studio`, **private repository**): RTL release notes, code-only descriptions — never mention private book titles, authors, or chapter names in commits/CHANGELOG/releases.
+- GitHub releases (`Inzhagi1/smartbook-studio`, **public repository**): RTL release notes, code-only descriptions — never mention private book titles, authors, or chapter names in commits/CHANGELOG/releases.
 - UI conventions: `dir="rtl" lang="fa"` root, warm paper/ink palette, Vazirmatn + mono for figures, Western digits, line icons (no emoji), named transitions only.

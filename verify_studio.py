@@ -367,6 +367,7 @@ def run_all() -> None:
                 s.addRange(r);
             }""")
             page.locator("#chatMessages").dispatch_event("mouseup")
+            page.wait_for_timeout(150)
             page.wait_for_selector("#replyPopover:not(.hidden)")
             page.locator("#replyQuoteBtn").click()
             assert not page.locator("#replyBanner").evaluate("e => e.classList.contains('hidden')")
@@ -605,7 +606,7 @@ def run_all() -> None:
             assert after_ref["mw"] == before_ref["mw"], f"maxWidth shifted on refresh! before={before_ref} after={after_ref}"
             assert abs(after_ref["st"] - before_ref["st"]) <= 15, f"scrollTop shifted on refresh! before={before_ref} after={after_ref}"
 
-            # Now return to Library and click «مطالعه» on the Balci card -> must resume directly at p114!
+            # Now return to Library and click «مطالعه» on the target card -> must resume directly at p114!
             page.locator("#backToLibBtn").click()
             page.wait_for_selector("#libraryView:not(.hidden)")
             balci_card = page.locator('.book-card[data-book-id="basic_1h_and_13c_nmr_spe_efc1dc"]')
