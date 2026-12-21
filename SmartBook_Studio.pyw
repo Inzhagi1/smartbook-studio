@@ -97,7 +97,9 @@ def main() -> None:
     _wait_ready(actual_port)
 
     url = f"http://127.0.0.1:{actual_port}/?v={int(time.time())}"
-    icon_path = BASE_DIR / "smartbook.ico"
+    icon_path = BASE_DIR / "smartbook_app.ico"
+    if not icon_path.exists():
+        icon_path = BASE_DIR / "smartbook.ico"
     storage_dir = Path(os.environ.get("LOCALAPPDATA", str(BASE_DIR))) / "SmartBookStudio" / "WebView2"
     storage_dir.mkdir(parents=True, exist_ok=True)
 
